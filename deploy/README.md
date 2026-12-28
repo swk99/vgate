@@ -2,6 +2,27 @@
 
 These commands incur charges. Run manually in a dedicated test project. Use an isolated VPC with private addressing, controlled egress, GKE-compatible subnet ranges, an existing Artifact Registry repository and node pull permission. Keep secrets outside Git. No public endpoint is needed.
 
+## Quick same-zone lab
+
+[gcp.sh](gcp.sh) creates, runs and deletes everything for one small functional run. Use a project that has billing enabled and nothing important in it. In [Cloud Shell](https://shell.cloud.google.com):
+
+```sh
+git clone https://github.com/swk99/vgate.git && cd vgate
+gcloud config set project PROJECT_ID
+bash deploy/gcp.sh check
+bash deploy/gcp.sh up
+bash deploy/gcp.sh run
+bash deploy/gcp.sh down
+```
+
+- `check` needs the Compute Engine API and creates nothing. `up` enables the APIs, checks quota again, then creates a dedicated VPC, three GKE nodes, a Redis VM, a driver VM, a registry and a service account. Billing starts here. If it fails, run it again or run `down`.
+- `run` does the shared Redis run and then the local-owner run, using direct pod addresses for both. `run redis` or `run local` does one. Results go to `~/vgate-results`. `cloudshell download FILE` saves one to your computer.
+- `down` asks for the project ID, deletes everything named vgate-lab and lists what remains. Check that it ends with "Nothing named vgate-lab is left". `status` repeats that check.
+- The VMs have no external address. SSH goes through IAP. Redis accepts only the node and pod ranges, and pods accept the driver. No load balancer is created.
+- Override defaults with variables, for example `SECONDS_EACH=180 WARM=60 REPEAT=5 bash deploy/gcp.sh run`. The defaults check behavior and are too short for paper results.
+
+The rest of this guide describes the manual setup and the larger experiments.
+
 ## Layout
 
 - GKE Standard zonal europe-west2-b, three n2-standard-2 nodes and one checker per node. Disable autoscaling for measurements. An internal TCP load balancer admits only the driver private IP. See [GKE internal load balancing](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/internal-load-balancing).
