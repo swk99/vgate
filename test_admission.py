@@ -1,11 +1,13 @@
 import asyncio
 import unittest
 import os
+import secrets
 from secrets import randbits
+from unittest.mock import patch
 from aiohttp.test_utils import TestClient, TestServer
-from service import app, make, HEADER, sign, header, RESULT
-from storage import fixture, Store
-from replay import provision
+from service import app, make, HEADER, sign, header, RESULT, revocation
+from storage import fixture, Store, NoScript
+from replay import provision, rotate, Admission, CLAIM
 
 class AdmissionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -123,3 +125,69 @@ class AdmissionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.send(clients[route],packet(1)))[4],1)
             self.assertIsNone(await self.send(clients[(route+1)%3],packet(2)))
             self.assertEqual((await self.send(clients[route],packet(2)))[4],0)
+
+    async def test_replace_session_revokes_unused_numbers(self):
+        from experiment import replace_session
+        for kind in ('redis','local'):
+            for window in (1,32):
+                old,new=randbits(64),randbits(64)
+                await provision(self.store,old,5,2,0,window)
+                c=await self.client(kind,window=window)
+                url=str(c.make_url('')).rstrip('/')
+                packet=lambda sid,n: make('summary',sid,5,n,'RA')
+                self.assertIsNotNone(await self.send(c,packet(old,40)))
+                await replace_session(c.session,url,self.store,kind,old,new,5,2,0,window)
+                for n in (38,40,41):
+                    self.assertIsNone(await self.send(c,packet(old,n)))
+                self.assertIsNotNone(await self.send(c,packet(new,1)))
+                with self.assertRaises(ValueError):
+                    await provision(self.store,old,5,2,0,window)
+
+    async def test_local_revocation_needs_the_owner(self):
+        from experiment import replace_session
+        owner,other=[await self.client('local') for _ in range(2)]
+        self.assertIsNotNone(await self.send(owner,self.packet(1)))
+        wrong=str(other.make_url('')).rstrip('/')
+        with self.assertRaises(RuntimeError):
+            await replace_session(owner.session,wrong,self.store,'local',self.sid,randbits(64),5,2,0)
+        # Redis is marked, but the owner decides from memory until it is told.
+        self.assertIsNotNone(await self.send(owner,self.packet(2)))
+        right=str(owner.make_url('')).rstrip('/')
+        await replace_session(owner.session,right,self.store,'local',self.sid,randbits(64),5,2,0)
+        self.assertIsNone(await self.send(owner,self.packet(3)))
+
+    async def test_revoke_before_first_claim(self):
+        from experiment import replace_session
+        c=await self.client('local')
+        url=str(c.make_url('')).rstrip('/')
+        await replace_session(c.session,url,self.store,'local',self.sid,randbits(64),5,2,0)
+        self.assertIsNone(await self.send(c,self.packet(1)))
+
+    async def test_rotate_onto_existing_id_changes_nothing(self):
+        taken=randbits(64)
+        await provision(self.store,taken,5,2,0)
+        with self.assertRaises(ValueError):
+            await rotate(self.store,self.sid,taken,5,2,0)
+        self.assertIsNotNone(await self.send(await self.client(),self.packet(1)))
+
+    async def test_revoke_rejects_other_messages(self):
+        c=await self.client('local')
+        self.assertIsNotNone(await self.send(c,self.packet(1)))
+        good=revocation(self.sid)
+        for bad in (b'',good[:-1]+bytes([good[-1]^1]),good+b'x',self.packet(2)):
+            async with c.post('/revoke',data=bad) as r:
+                self.assertEqual((r.status,await r.read()),(503,b'HOLD'))
+        self.assertIsNone(await self.send(c,good))
+        self.assertIsNotNone(await self.send(c,self.packet(2)))
+
+    async def test_script_cache_miss_falls_back_once(self):
+        # A real Redis may already hold the script, so change its digest there.
+        body=CLAIM+(b'\n-- '+secrets.token_hex(8).encode() if os.getenv('TEST_REDIS') else b'')
+        run=lambda n: Admission(self.store).remote(self.sid,5,2,n,0)
+        with patch('replay.CLAIM',body):
+            first=await run(1)
+            second=await run(2)
+        self.assertEqual((first[1],second[1]),(2,1))
+        self.assertLess(second[2],300)
+        with self.assertRaises(NoScript):
+            await self.store.execute(b'EVALSHA',b'0'*40,b'0')

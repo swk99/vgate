@@ -1,5 +1,8 @@
 """Pooled RESP2 SET/GET client and a loopback-only test double."""
-import asyncio, os
+import asyncio, hashlib, os
+
+class NoScript(ValueError):
+    """Redis has not cached this script (new server, restart or SCRIPT FLUSH)."""
 
 def command(*args):
     return b'*%d\r\n'%len(args)+b''.join(b'$%d\r\n'%len(a)+a+b'\r\n' for a in args)
@@ -8,6 +11,8 @@ async def blob(r):
     line = await r.readuntil(b'\r\n')
     if line == b'+OK\r\n':
         return b'', len(line)
+    if line.startswith(b'-NOSCRIPT'):
+        raise NoScript(line.decode())
     if not line.startswith(b'$') or not 0 <= int(line[1:]) <= 65536:
         raise ValueError("missing or invalid record")
     data = await r.readexactly(int(line[1:])+2)
@@ -44,6 +49,25 @@ class Store:
                 w.close()
                 raise
 
+    async def script(self,body,keys,args,delay=0):
+        """Run a Lua script by digest. Returns value, bytes and round trips used."""
+        rest=(str(len(keys)).encode(),*keys,*args)
+        digest=hashlib.sha1(body).hexdigest().encode()
+        if delay:
+            await asyncio.sleep(delay/1000)
+        try:
+            return (*await self.execute(b'EVALSHA',digest,*rest),1)
+        except NoScript as e:
+            missed=len(command(b'EVALSHA',digest,*rest))+len(str(e))
+        # EVAL also caches the script, so only the first calls pay twice.
+        if delay:
+            await asyncio.sleep(delay/1000)
+        value,size=await self.execute(b'EVAL',body,*rest)
+        return value,size+missed,2
+
+    async def load(self,body):
+        await self.execute(b'SCRIPT',b'LOAD',body)
+
     async def put(self,key,value):
         await self.execute(b'SET', key,value,b'EX',b'86400')
 
@@ -56,7 +80,9 @@ class Store:
         self.idle.clear()
 
 async def fixture():
+    from replay import CLAIM, ROTATE, advance
     records = {}
+    scripts = {}
     async def serve(r,w):
         try:
             while True:
@@ -64,9 +90,26 @@ async def fixture():
                 op,k,*args = [(await blob(r))[0] for _ in range(n)]
                 if op==b'AUTH':
                     w.write(b'+OK\r\n')
-                elif op==b'EVAL':
+                elif op==b'SCRIPT':
+                    digest=hashlib.sha1(args[0]).hexdigest().encode()
+                    scripts[digest]=args[0]
+                    w.write(command(digest)[4:])
+                elif op==b'EVALSHA' and k not in scripts:
+                    w.write(b'-NOSCRIPT No matching script. Please use EVAL.\r\n')
+                elif op in (b'EVAL',b'EVALSHA') and scripts.get(k,k)==ROTATE:
+                    # Test double only. Model replay.ROTATE as one event-loop step.
+                    _,old,new,row=args
+                    answer=b''
+                    if new not in records:
+                        prior=records.get(old)
+                        answer=b'c' if prior in (None,b'owned',b'dropped') else b'u'
+                        records[old]=b'dropped' if answer==b'c' else b'revoked'
+                        records[new]=row
+                    w.write(command(answer)[4:])
+                elif op in (b'EVAL',b'EVALSHA') and scripts.get(k,k)==CLAIM:
                     # Test double only. Model replay.CLAIM as one event-loop step.
-                    from replay import advance
+                    if op==b'EVAL':
+                        scripts[hashlib.sha1(k).hexdigest().encode()]=k
                     count=int(args[0])
                     session=args[1]
                     context,seq,backend,width=args[1+count:]

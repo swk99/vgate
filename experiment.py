@@ -4,8 +4,8 @@ from pathlib import Path
 from secrets import randbits
 import aiohttp
 from aiohttp import web
-from service import MODES, app, make, key, state, HEADER, RESULT
-from replay import provision
+from service import MODES, app, make, key, state, HEADER, RESULT, revocation
+from replay import provision, rotate
 from itertools import count as counter
 from storage import Store, fixture
 from bench import sessions
@@ -85,12 +85,22 @@ async def trial(client,url,rows,mode,delay,rate,seqs,backend,duration,limit):
                 replay=backend,admission_rpc=mean(guard),admission_bytes=mean(guard_size),
                 total_rpc=mean([a+b for a,b in zip(guard,rpc)]),mismatches=sum(wrong))
 
+async def replace_session(client,url,store,backend,old,new,v,d,q,window=1):
+    """Revoke old, register new. Do not hand out new if this raises."""
+    claimed=await rotate(store,old,new,v,d,q,window)
+    if backend=='local' and claimed:
+        # Redis alone cannot stop an owner that decides from memory.
+        revoke_url=target_url(url,old).removesuffix('/check')+'/revoke'
+        async with client.post(revoke_url,data=revocation(old)) as r:
+            if r.status!=200 or await r.read()!=bytes([1]):
+                raise RuntimeError('owner did not confirm revocation')
+
 async def faults(client,url,store,backend,window):
     sid=randbits(64)
     await provision(store,sid,2,2,0,window)
     good=make('summary',sid,2,40,'RA')
-    async def send(packet):
-        async with client.post(target_url(url,sid),data=packet,headers={
+    async def send(packet,to=sid):
+        async with client.post(target_url(url,to),data=packet,headers={
             'X-Expected':packet[:HEADER.size].hex()}) as r:
             return r.status,await r.read()
     for bad in (good[:HEADER.size],make('summary',sid,1,3,'RA'),
@@ -103,6 +113,14 @@ async def faults(client,url,store,backend,window):
     for stale in (good,make('summary',sid,2,1,'RA')):
         if await send(stale)!=(503,b'HOLD'):
             raise RuntimeError('replay was accepted')
+    new=randbits(64)
+    await replace_session(client,url,store,backend,sid,new,2,2,0,window)
+    # Numbers the old session never used, below and above its last one.
+    for unused in (39,41):
+        if await send(make('summary',sid,2,unused,'RA'))!=(503,b'HOLD'):
+            raise RuntimeError('revoked session was accepted')
+    if (await send(make('summary',new,2,1,'RA'),new))[0]!=200:
+        raise RuntimeError('replacement session was refused')
 
 async def prime(client,url,rows,seqs):
     # Install ownership before randomizing methods. Excluded from timed samples.

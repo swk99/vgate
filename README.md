@@ -34,7 +34,7 @@ All methods use the same server-owned prefix checkpoint, session/version and fix
 |---|---|---|
 |log|One GET of the entire missing segment as ASCII symbols|1|
 |state|Synchronous GET of the 6-bit pre-S DFA state stored in one byte|1|
-|fused|Read the same post-gap state in the shared admission EVAL (one combined RPC)|0 extra|
+|fused|Read the same post-gap state in the shared admission script (one combined RPC)|0 extra|
 |raw|Attach the 2d-bit segment, rounded up to bytes|0|
 |none|Propagate all compatible states without a hint|1 only if undecided|
 |contains|Attach one byte encoding exact A presence, use both outcomes|1 only if undecided|
@@ -55,7 +55,7 @@ At lengths 0 through 8 the distinct counts are 1, 3, 10, 18, 30, 40, 50, 61, 67.
 - A valid ambiguous certificate triggers one batched read. hold is the fraction needing that fallback among completed decisions. log/state always read so their hold is zero. store_rpc counts recovery GETs. admission_rpc counts guard calls. total_rpc sums both. Store failure or invalid input is a separate terminal HOLD counted in errors. No requests reach a real origin.
 - Arrival times follow a fixed schedule. p50/p95/p99 in ms start at the planned arrival and include driver queueing, encoding, HTTP, injected delay and any GET. start_lag_p99_ms diagnoses driver saturation. edge_us includes encoding and signing. resp_bytes counts recovery RESP request and reply, admission_bytes counts guard RESP traffic, http_body_bytes counts both HTTP bodies. Neither includes transport headers, HTTP headers, setup or replication. Capture interface counters separately for wire cost.
 - CSV files are created exclusively. Failed, dropped and incorrect requests trigger nonzero exit after recording all rows. Quantiles cover completions only. Reject overloaded runs as latency evidence. Check client CPU and scheduled start lag. Reused HTTP connections can pin traffic to a subset of pods, so verify per-pod request distribution.
-- Synthetic traces use bench.sessions and left-pad short prefixes with N to fix d. --dist browse draws 10+d i.i.d. events with probabilities .70/.20/.07/.03 then appends S. Previous blocks are sticky. Mode order is shuffled within each block. Random identifiers isolate snapshots. Workload and order depend on --seed. Fixed delays are sleeps per guard EVAL and recovery GET, not network emulation.
+- Synthetic traces use bench.sessions and left-pad short prefixes with N to fix d. --dist browse draws 10+d i.i.d. events with probabilities .70/.20/.07/.03 then appends S. Previous blocks are sticky. Mode order is shuffled within each block. Random identifiers isolate snapshots. Workload and order depend on --seed. Fixed delays are sleeps per guard call and recovery GET, not network emulation.
 
 ## Reproduction and scope
 

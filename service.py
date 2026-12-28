@@ -3,7 +3,7 @@ import asyncio, os, hmac, struct
 from functools import lru_cache
 from aiohttp import web
 from storage import Store
-from replay import Admission
+from replay import Admission, CLAIM
 from summary import DFA, BLOCK, MASKS, encode, classify, state
 from gate import ABC
 
@@ -11,6 +11,8 @@ MODES=('log','state','raw','none','contains','summary','fused')
 # policy id, session, snapshot version, sequence, gap length, mode
 HEADER=struct.Struct('!BQIQBB')
 POLICY=2
+# Marker byte, session. Its length and marker keep it distinct from check packets.
+REVOKE=struct.Struct('!BQ')
 RESULT=struct.Struct('!BBBIBIB')
 SECRET=os.environ['VGATE_KEY'].encode() if os.getenv('VGATE_KEY') else os.urandom(32)
 
@@ -46,6 +48,18 @@ def make(mode,sid,v,seq,g):
     else:
         data=b''
     return sign(h,data)
+
+def revocation(sid):
+    return sign(REVOKE.pack(255,sid),b'')
+
+async def revoke(packet,admission):
+    h=packet[:REVOKE.size]
+    if len(packet)!=REVOKE.size+16 or not hmac.compare_digest(packet,sign(h,b'')):
+        raise ValueError()
+    marker,sid=REVOKE.unpack(h)
+    if marker!=255:
+        raise ValueError()
+    return await admission.drop(sid)
 
 @lru_cache(maxsize=16384)
 def infer(q,d,bit):
@@ -120,13 +134,28 @@ def app(addr,backend="redis",timeout_ms=1000,window=1):
             return web.Response(body=result)
         except (ValueError,KeyError,EOFError,OSError,struct.error):
             return web.Response(status=503,text='HOLD')
+    async def forget(request):
+        try:
+            async with asyncio.timeout(timeout_ms/1000):
+                held=await revoke(await request.read(),admission)
+            return web.Response(body=bytes([held]))
+        except (ValueError,EOFError,OSError):
+            return web.Response(status=503,text='HOLD')
+    async def preload(app):
+        # Optional. Without it the first decisions fall back to EVAL.
+        try:
+            await store.load(CLAIM)
+        except (ValueError,EOFError,OSError):
+            pass
     async def ready(request):
         return web.Response(text='ready')
     async def cleanup(app):
         store.close()
     a=web.Application(client_max_size=512)
     a.router.add_post('/check',check)
+    a.router.add_post('/revoke',forget)
     a.router.add_get('/health',ready)
+    a.on_startup.append(preload)
     a.on_cleanup.append(cleanup)
     return a
 
