@@ -6,14 +6,18 @@ cd "$(dirname "$0")"
 python3 -c 'import ipaddress,sys; a=ipaddress.IPv4Address(sys.argv[1]); assert a.is_private' "$LOAD_IP"
 for var in STORE VGATE_KEY REDIS_PASSWORD; do grep -Eq "^${var}=.+" "$CONFIG"; done
 grep -Eq '^VGATE_KEY=.{32,}$' "$CONFIG"
-if grep -q '^REPLAY=' "$CONFIG" && ! grep -qx 'REPLAY=redis' "$CONFIG"; then
-  echo 'Three replicas require shared admission' >&2
+if grep -q '^REPLAY=' "$CONFIG" && ! grep -Eq '^REPLAY=(redis|local)$' "$CONFIG"; then
+  echo 'Invalid REPLAY backend' >&2
   exit 1
 fi
 k=(kubectl --context "$CONTEXT")
 "${k[@]}" create namespace vgate-lab --dry-run=client -o yaml | "${k[@]}" apply -f -
 "${k[@]}" -n vgate-lab create secret generic vgate-config --from-env-file="$CONFIG" --dry-run=client -o yaml | "${k[@]}" apply -f -
-sed -e "s|VGATE_IMAGE|$IMAGE|g" -e "s|LOAD_IP|$LOAD_IP|g" gke.yaml | "${k[@]}" apply -f -
+selector=vgate
+if grep -qx 'REPLAY=local' "$CONFIG"; then
+  selector=disabled-local-use-direct-pod-ips
+fi
+sed -e "s|selector: {app: vgate}|selector: {app: $selector}|" -e "s|VGATE_IMAGE|$IMAGE|g" -e "s|LOAD_IP|$LOAD_IP|g" gke.yaml | "${k[@]}" apply -f -
 "${k[@]}" -n vgate-lab rollout restart deployment/vgate
 "${k[@]}" -n vgate-lab rollout status deployment/vgate --timeout=5m
 "${k[@]}" -n vgate-lab get svc vgate

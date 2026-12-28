@@ -7,7 +7,7 @@ from replay import Admission
 from summary import DFA, BLOCK, MASKS, encode, classify, state
 from gate import ABC
 
-MODES=('log','state','raw','none','contains','summary')
+MODES=('log','state','raw','none','contains','summary','fused')
 # policy id, session, snapshot version, sequence, gap length, mode
 HEADER=struct.Struct('!BQIQBB')
 POLICY=2
@@ -77,11 +77,12 @@ async def evaluate(packet,admission,delay):
             raise ValueError()
     elif data:
         raise ValueError()
-    q,guard_rpc,guard_bytes=await admission.claim(sid,v,d,seq,delay)
+    q,guard_rpc,guard_bytes=await admission.claim(sid,v,d,seq,delay,
+        key(sid,v,b's') if mode=='fused' else None)
     if q>=len(DFA):
         raise ValueError()
     hold=False
-    vote=None
+    vote=classify(q,0) if mode=='fused' else None
     if mode=='raw':
         vote=classify(state(gap,q),0)
     elif mode=='summary':
@@ -105,9 +106,9 @@ async def evaluate(packet,admission,delay):
             vote=classify(state(value.decode('ascii'),q),0)
     return RESULT.pack(vote,hold,rpc,size,guard_rpc,guard_bytes,admission.kind=='local')
 
-def app(addr,backend="redis",timeout_ms=1000):
+def app(addr,backend="redis",timeout_ms=1000,window=1):
     store=Store(addr)
-    admission=Admission(store,backend)
+    admission=Admission(store,backend,window)
     async def check(request):
         try:
             packet=await request.read()
@@ -133,5 +134,5 @@ if __name__=='__main__':
     if len(os.getenv('VGATE_KEY',''))<32:
         raise SystemExit('Set a private VGATE_KEY of at least 32 bytes')
     web.run_app(app(os.getenv('STORE','127.0.0.1:6379'),os.getenv('REPLAY','redis'),
-                    int(os.getenv('TIMEOUT_MS','1000'))),host=os.getenv('BIND','127.0.0.1'),
+                    int(os.getenv('TIMEOUT_MS','1000')),int(os.getenv('WINDOW','1'))),host=os.getenv('BIND','127.0.0.1'),
                 port=8080,access_log=None)
