@@ -1,0 +1,34 @@
+name: PR2 Redis and Docker verification
+on:
+  push:
+    branches: [verify/pr2-docker-62dadf6]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          export VGATE_KEY=$(openssl rand -hex 32) LOCAL_UID=$(id -u) LOCAL_GID=$(id -g) WINDOW=32
+          mkdir -p runs
+          trap 'docker compose down' EXIT
+          docker compose --profile bench build
+          docker compose up -d --wait redis
+          docker compose exec -T redis redis-server --version
+          docker compose run --rm --no-deps -e TEST_REDIS=redis:6379 --entrypoint python load -m unittest -v test_admission
+          for REPLAY in local redis; do
+            export REPLAY
+            docker compose up -d --wait --no-deps --force-recreate checker
+            docker compose run --rm --no-deps --entrypoint python load verify_pr2.py before
+            docker compose kill -s SIGKILL checker
+            docker compose up -d --wait --no-deps --force-recreate checker
+            docker compose run --rm --no-deps --entrypoint python load verify_pr2.py after
+          done
+          docker compose run --rm --no-deps load --replay redis --window 32 --delay 10 --rate 100 --gaps 8 --n 300 --seconds 3 --warm 1 --repeat 3 --out runs/bench.csv
+          python3 -c 'import csv;print(sum(int(r["completed"]) for r in csv.DictReader(open("runs/bench.csv"))))'
+          docker compose run --rm --no-deps --entrypoint python load verify_pr2.py report
