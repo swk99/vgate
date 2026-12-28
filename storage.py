@@ -66,12 +66,24 @@ async def fixture():
                     w.write(b'+OK\r\n')
                 elif op==b'EVAL':
                     # Test double only. Model replay.CLAIM as one event-loop step.
-                    _,session,context,seq,backend=args
+                    from replay import advance
+                    count=int(args[0])
+                    session=args[1]
+                    context,seq,backend,width=args[1+count:]
                     row=records.get(session,b'')
                     answer=b''
-                    if len(row)==14 and row[:5]==context and seq>row[6:]:
-                        answer=row[5:6]
-                        records[session]=b'owned' if backend==b'local' else row[:6]+seq
+                    if len(row)==14+int(width) and row[:5]==context:
+                        last=int.from_bytes(row[6:14],'big')
+                        seen=int(row[14:][::-1] or b'1',2)
+                        try:
+                            last,seen=advance(last,seen,int.from_bytes(seq,'big'),int(width) or 1)
+                        except ValueError:
+                            pass
+                        else:
+                            answer=records.get(args[2],b'') if count==2 else row[5:6]
+                            if len(answer)==1:
+                                bits=format(seen,'032b')[::-1].encode() if int(width) else b''
+                                records[session]=b'owned' if backend==b'local' else row[:6]+last.to_bytes(8,'big')+bits
                     w.write(command(answer)[4:])
                 elif op==b'SET' and b'NX' in args[1:] and k in records:
                     w.write(b'$-1\r\n')

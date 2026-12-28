@@ -12,6 +12,7 @@ services:
     environment:
       STORE: redis:6379
       VGATE_KEY: "${VGATE_KEY:?set a private VGATE_KEY of at least 32 characters}"
+      WINDOW: "${WINDOW:-1}"
       REPLAY: "${REPLAY:-redis}"
       TIMEOUT_MS: "${TIMEOUT_MS:-1000}"
     depends_on:
@@ -32,6 +33,7 @@ services:
     environment:
       STORE: redis:6379
       VGATE_KEY: "${VGATE_KEY:?set a private VGATE_KEY of at least 32 characters}"
+      WINDOW: "${WINDOW:-1}"
       REPLAY: "${REPLAY:-redis}"
       URL: http://checker:8080
     command: ["--delay","0","5","30","--out","runs/docker.csv"]

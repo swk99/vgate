@@ -48,7 +48,7 @@ python experiment.py --delay 0 --rate 50 100 200 400 --seconds 10 --warm 3 --sit
 python experiment.py --delay 0 --gaps 2 8 --rate "$HALF" --warm 60 --seconds 180 --repeat 5 --site "$SITE" --replicas 3 --out "runs/main-$SITE.csv"
 ```
 
-Set SITE to same-zone, cross-zone or cross-region. Each main invocation covers 60 trials. Three placements total 180 trials and 12 hours before setup, drain and calibration. For the optional scaling check use one placement at d=8, scale with `kubectl -n vgate-lab scale deployment/vgate --replicas=1` then 3, wait for readiness and run with --replicas matching the actual count and --rate followed by the two rates for 50% and 80%. The replicas flag records metadata only.
+Set SITE to same-zone, cross-zone or cross-region. With seven shared methods each main invocation covers 70 trials. Three placements total 210 trials and 14 hours before setup, drain and calibration. For the optional scaling check use one placement at d=8, scale with `kubectl -n vgate-lab scale deployment/vgate --replicas=1` then 3, wait for readiness and run with --replicas matching the actual count and --rate followed by the two rates for 50% and 80%. For a shared single load balancer the replicas flag records metadata only.
 
 ## Measuring observed lag
 
@@ -64,4 +64,4 @@ Remove the lab service and deployment when finished, wait for the forwarding rul
 
 ## Replay admission v2
 
-Keep REPLAY=redis for the three-pod deployment (the default). Use a fresh random VGATE_KEY shared by checker and driver. All pods must access the same authoritative Redis primary. Run the local-owner comparison on one process using [ADMISSION.md](../ADMISSION.md). TIMEOUT_MS may be included in the protected file. For the extended sweep add --gaps 2 8 32 64 in place of --gaps 2 8 and split the schedule by site. This doubles the main trial count.
+Use REPLAY=redis for shared admission (default). For three local owners see [direct routing](../ROUTING.md). Use a fresh random VGATE_KEY shared by checker and driver. All pods must access the same authoritative Redis primary. Run the local-owner comparison on one process using [ADMISSION.md](../ADMISSION.md). TIMEOUT_MS may be included in the protected file. For the extended sweep add --gaps 2 8 32 64 in place of --gaps 2 8 and split the schedule by site. This doubles the main trial count.

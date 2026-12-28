@@ -21,10 +21,14 @@ def workload(n,seed,d,dist):
         prefix,g=seq[:-d],seq[-d:]
         yield randbits(64),1,state(prefix),g,run(seq+'S')[-1]>=TAU
 
-async def prepare(store,rows):
+def target_url(url,sid):
+    hosts=url.split(',')
+    return hosts[sid%len(hosts)].rstrip('/')+'/check'
+
+async def prepare(store,rows,window=1):
     async def put(row):
         sid,v,q,g,_=row
-        await provision(store,sid,v,len(g),q)
+        await provision(store,sid,v,len(g),q,window)
         await store.put(key(sid,v,b'g'),g.encode())
         await store.put(key(sid,v,b's'),bytes([state(g,q)]))
     for i in range(0,len(rows),32):
@@ -46,7 +50,7 @@ async def trial(client,url,rows,mode,delay,rate,seqs,backend,duration,limit):
         packet=make(mode,sid,v,next(seqs[sid]),g)
         edge=(now()-t)*1e6
         try:
-            async with client.post(url+'/check',data=packet,headers={
+            async with client.post(target_url(url,sid),data=packet,headers={
                 'X-Delay':str(delay)}) as res:
                 data=await res.read()
                 if res.status!=200:
@@ -81,12 +85,12 @@ async def trial(client,url,rows,mode,delay,rate,seqs,backend,duration,limit):
                 replay=backend,admission_rpc=mean(guard),admission_bytes=mean(guard_size),
                 total_rpc=mean([a+b for a,b in zip(guard,rpc)]),mismatches=sum(wrong))
 
-async def faults(client,url,store,backend):
+async def faults(client,url,store,backend,window):
     sid=randbits(64)
-    await provision(store,sid,2,2,0)
-    good=make('summary',sid,2,2,'RA')
+    await provision(store,sid,2,2,0,window)
+    good=make('summary',sid,2,40,'RA')
     async def send(packet):
-        async with client.post(url+'/check',data=packet,headers={
+        async with client.post(target_url(url,sid),data=packet,headers={
             'X-Expected':packet[:HEADER.size].hex()}) as r:
             return r.status,await r.read()
     for bad in (good[:HEADER.size],make('summary',sid,1,3,'RA'),
@@ -104,7 +108,7 @@ async def prime(client,url,rows,seqs):
     # Install ownership before randomizing methods. Excluded from timed samples.
     async def one(row):
         sid,v,_,g,ref=row
-        async with client.post(url+'/check',data=make('raw',sid,v,next(seqs[sid]),g)) as res:
+        async with client.post(target_url(url,sid),data=make('raw',sid,v,next(seqs[sid]),g)) as res:
             if res.status!=200 or RESULT.unpack(await res.read())[0]!=ref:
                 raise RuntimeError('cannot initialize local ownership')
     for i in range(0,len(rows),32):
@@ -118,18 +122,18 @@ async def run_all(args,url,store):
     bad=0
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10),
              connector=aiohttp.TCPConnector(limit=args.limit)) as client:
-        await faults(client,url,store,args.replay)
+        await faults(client,url,store,args.replay,args.window)
         with out.open('x',newline='') as f:
             for d in args.gaps:
                 rows=list(workload(args.n,args.seed,d,args.dist))
-                await prepare(store,rows)
+                await prepare(store,rows,args.window)
                 seqs={r[0]:counter(1) for r in rows}
                 if args.replay=='local':
                     await prime(client,url,rows,seqs)
                 for delay in args.delay:
                     for rate in args.rate:
                         for rep in range(args.repeat):
-                            order=list(MODES)
+                            order=list(MODES if args.replay=='redis' else MODES[:-1])
                             rng.shuffle(order)
                             for mode in order:
                                 config=(client,url,rows,mode,delay,rate,seqs,args.replay)
@@ -138,7 +142,7 @@ async def run_all(args,url,store):
                                 r=await trial(*config,args.seconds,args.limit)
                                 r.update(d=d,repeat=rep,site=args.site,seed=args.seed,
                                          dist=args.dist,seconds=args.seconds,warm=args.warm,
-                                         replicas=args.replicas,n=args.n)
+                                         replicas=args.replicas,n=args.n,window=args.window,targets=len(url.split(",")))
                                 if writer is None:
                                     writer=csv.DictWriter(f,fieldnames=r)
                                     writer.writeheader()
@@ -150,7 +154,8 @@ async def run_all(args,url,store):
         raise SystemExit(f'{bad} failed or incorrect requests, check CSV')
 
 async def main(args):
-    server=runner=None
+    server=None
+    runners=[]
     addr=args.store
     url=args.url
     if not addr:
@@ -158,16 +163,20 @@ async def main(args):
             raise ValueError('remote tests need --store')
         server,addr=await fixture()
     if not url:
-        runner=web.AppRunner(app(addr,args.replay,args.timeout_ms),access_log=None)
-        await runner.setup()
-        await web.TCPSite(runner,'127.0.0.1',0).start()
-        url='http://127.0.0.1:'+str(runner.addresses[0][1])
+        hosts=[]
+        for _ in range(args.replicas):
+            runner=web.AppRunner(app(addr,args.replay,args.timeout_ms,args.window),access_log=None)
+            await runner.setup()
+            await web.TCPSite(runner,'127.0.0.1',0).start()
+            runners.append(runner)
+            hosts.append('http://127.0.0.1:'+str(runner.addresses[0][1]))
+        url=','.join(hosts)
     store=Store(addr)
     try:
         await run_all(args,url,store)
     finally:
         store.close()
-        if runner:
+        for runner in runners:
             await runner.cleanup()
         if server:
             server.close()
@@ -192,11 +201,17 @@ if __name__=='__main__':
     p.add_argument('--out',default='runs/local.csv')
     p.add_argument('--replay',choices=['redis','local'],default=os.getenv('REPLAY','redis'))
     p.add_argument('--timeout-ms',type=int,default=1000,help='embedded service deadline')
+    p.add_argument('--window',type=int,choices=(1,32),default=int(os.getenv('WINDOW','1')))
     a=p.parse_args()
     if a.url and len(os.getenv('VGATE_KEY',''))<32:
         p.error('set VGATE_KEY to match service')
-    if a.replay=='local' and a.replicas!=1:
-        p.error('local requires one checker process')
+    if a.replicas<1:
+        p.error('replicas must be positive')
+    if a.url:
+        hosts=a.url.split(',')
+        if len(hosts)!=len(set(hosts)) or (len(hosts)!=a.replicas and
+                (a.replay=='local' or len(hosts)!=1)):
+            p.error('supply one distinct direct URL per owner in a stable order')
     if (min(a.rate)<=0 or not 1<=min(a.gaps)<=max(a.gaps)<=64 or
         min(a.repeat,a.seconds,a.n,a.limit)<=0 or a.warm<0 or a.n>=2**24):
         p.error('invalid workload bounds')

@@ -26,7 +26,7 @@ docker compose down
 
 On Windows PowerShell create the folder with `New-Item -Type Directory -Force runs` and set `$env:VGATE_KEY = [guid]::NewGuid().ToString("N")` once per lab run. Omit the UID/GID export. Use a fresh output name per invocation. There are no published Compose ports. [GKE instructions](deploy/README.md) are separate and optional. No cloud resources are created by the local commands.
 
-## Six methods
+## Seven methods (six with local ownership)
 
 All methods use the same server-owned prefix checkpoint, session/version and fixed upcoming S. The edge builds the message during timed replay. Only the test harness knows the complete reference. The store is loaded with immutable, versioned records before measurement.
 
@@ -34,12 +34,13 @@ All methods use the same server-owned prefix checkpoint, session/version and fix
 |---|---|---|
 |log|One GET of the entire missing segment as ASCII symbols|1|
 |state|Synchronous GET of the 6-bit pre-S DFA state stored in one byte|1|
+|fused|Read the same post-gap state in the shared admission EVAL (one combined RPC)|0 extra|
 |raw|Attach the 2d-bit segment, rounded up to bytes|0|
 |none|Propagate all compatible states without a hint|1 only if undecided|
 |contains|Attach one byte encoding exact A presence, use both outcomes|1 only if undecided|
 |summary|Attach the 7-bit segment predicate ID in one byte|0|
 
-The state comparison measures reading a precomputed authoritative value. It excludes the cost of serializing concurrent updates. A log GET returns the missing interval, not the trusted prefix. Hints and summaries are computed by a driver with access to the gap, without using the prefix for the summary. All schemes use the same authenticated framing. Neither one bit nor seven bits implies that many bits on the wire.
+See [routing, costs and ordering](ROUTING.md) before comparing methods. The state comparison measures reading a precomputed authoritative value. It excludes the cost of serializing concurrent updates. A log GET returns the missing interval, not the trusted prefix. Hints and summaries are computed by a driver with access to the gap, without using the prefix for the summary. All schemes use the same authenticated framing. Neither one bit nor seven bits implies that many bits on the wire.
 
 ## Why 67
 
