@@ -62,7 +62,20 @@ async def fixture():
             while True:
                 n = int((await r.readuntil(b'\r\n'))[1:])
                 op,k,*args = [(await blob(r))[0] for _ in range(n)]
-                if op==b'SET':
+                if op==b'AUTH':
+                    w.write(b'+OK\r\n')
+                elif op==b'EVAL':
+                    # Test double only. Model replay.CLAIM as one event-loop step.
+                    _,session,context,seq,backend=args
+                    row=records.get(session,b'')
+                    answer=b''
+                    if len(row)==14 and row[:5]==context and seq>row[6:]:
+                        answer=row[5:6]
+                        records[session]=b'owned' if backend==b'local' else row[:6]+seq
+                    w.write(command(answer)[4:])
+                elif op==b'SET' and b'NX' in args[1:] and k in records:
+                    w.write(b'$-1\r\n')
+                elif op==b'SET':
                     records[k]=args[0]
                     w.write(b'+OK\r\n')
                 elif op==b'GET' and k in records:

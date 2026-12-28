@@ -1,16 +1,18 @@
-"""Internal replay only. The caller supplies trusted snapshot context."""
+"""Internal replay only. Server-side admission precedes all decision paths."""
 import asyncio, os, hmac, struct
 from functools import lru_cache
 from aiohttp import web
 from storage import Store
+from replay import Admission
 from summary import DFA, BLOCK, MASKS, encode, classify, state
 from gate import ABC
 
 MODES=('log','state','raw','none','contains','summary')
-# policy id, session, snapshot version, prefix state, gap length, mode
-HEADER=struct.Struct('!BQI3B')
-POLICY=1
-SECRET=os.getenv('VGATE_KEY','loopback-demo').encode()
+# policy id, session, snapshot version, sequence, gap length, mode
+HEADER=struct.Struct('!BQIQBB')
+POLICY=2
+RESULT=struct.Struct('!BBBIBIB')
+SECRET=os.environ['VGATE_KEY'].encode() if os.getenv('VGATE_KEY') else os.urandom(32)
 
 def pack(g):
     n=0
@@ -27,14 +29,14 @@ def unpack(data,d):
 def key(sid,v,kind):
     return b'vgate:1:'+struct.pack('!QI',sid,v)+kind
 
-def header(mode,sid,v,q,d):
-    return HEADER.pack(POLICY,sid,v,q,d,MODES.index(mode))
+def header(mode,sid,v,seq,d):
+    return HEADER.pack(POLICY,sid,v,seq,d,MODES.index(mode))
 
 def sign(h,payload):
     return h+payload+hmac.digest(SECRET,h+payload,'sha256')[:16]
 
-def make(mode,sid,v,q,g):
-    h=header(mode,sid,v,q,len(g))
+def make(mode,sid,v,seq,g):
+    h=header(mode,sid,v,seq,len(g))
     if mode=='raw':
         data=pack(g)
     elif mode=='contains':
@@ -55,37 +57,43 @@ def infer(q,d,bit):
     votes={classify(s,0) for s,seen in possible if bit is None or bit==seen}
     return next(iter(votes)) if len(votes)==1 else None
 
-async def evaluate(packet,store,delay):
+async def evaluate(packet,admission,delay):
     if len(packet)<HEADER.size+16:
         raise ValueError()
     h,data=packet[:HEADER.size],packet[HEADER.size:-16]
     if not hmac.compare_digest(packet,sign(h,data)):
         raise ValueError()
-    policy,sid,v,q,d,m=HEADER.unpack(h)
-    if policy!=POLICY or not 1<=d<=64 or q>=len(DFA) or m>=len(MODES):
+    policy,sid,v,seq,d,m=HEADER.unpack(h)
+    if policy!=POLICY or not 1<=d<=64 or seq==0 or m>=len(MODES):
         raise ValueError()
     mode=MODES[m]
-    hold=False
     if mode=='raw':
-        vote=classify(state(unpack(data,d),q),0)
+        gap=unpack(data,d)
     elif mode=='summary':
         if len(data)!=1 or data[0]>=len(MASKS):
             raise ValueError()
-        vote=classify(q,data[0])
     elif mode=='contains':
-        if data not in (b'\0',b'\1'):
+        if data not in (bytes([0]),bytes([1])):
             raise ValueError()
-        vote=infer(q,d,data[0])
-    else:
-        if data:
-            raise ValueError()
-        vote=infer(q,d,None) if mode=='none' else None
+    elif data:
+        raise ValueError()
+    q,guard_rpc,guard_bytes=await admission.claim(sid,v,d,seq,delay)
+    if q>=len(DFA):
+        raise ValueError()
+    hold=False
+    vote=None
+    if mode=='raw':
+        vote=classify(state(gap,q),0)
+    elif mode=='summary':
+        vote=classify(q,data[0])
+    elif mode in ('contains','none'):
+        vote=infer(q,d,data[0] if data else None)
     size=rpc=0
     if vote is None:
         hold=mode in ('none','contains')
         if delay:
             await asyncio.sleep(delay/1000)
-        value,size=await store.get(key(sid,v,b's' if mode=='state' else b'g'))
+        value,size=await admission.store.get(key(sid,v,b's' if mode=='state' else b'g'))
         rpc=1
         if mode=='state':
             if len(value)!=1 or value[0]>=len(DFA):
@@ -95,20 +103,19 @@ async def evaluate(packet,store,delay):
             if len(value)!=d:
                 raise ValueError()
             vote=classify(state(value.decode('ascii'),q),0)
-    return struct.pack('!BBBI',vote,hold,rpc,size)
+    return RESULT.pack(vote,hold,rpc,size,guard_rpc,guard_bytes,admission.kind=='local')
 
-def app(addr):
+def app(addr,backend="redis",timeout_ms=1000):
     store=Store(addr)
+    admission=Admission(store,backend)
     async def check(request):
         try:
             packet=await request.read()
-            # Expected header is supplied independently by the trusted replay driver.
-            if packet[:HEADER.size]!=bytes.fromhex(request.headers['X-Expected']) or len(packet)<HEADER.size:
-                raise ValueError()
             delay=float(request.headers.get('X-Delay','0'))
             if not 0<=delay<=1000:
                 raise ValueError()
-            result=await evaluate(packet,store,delay)
+            async with asyncio.timeout(timeout_ms/1000):
+                result=await evaluate(packet,admission,delay)
             return web.Response(body=result)
         except (ValueError,KeyError,EOFError,OSError,struct.error):
             return web.Response(status=503,text='HOLD')
@@ -123,5 +130,8 @@ def app(addr):
     return a
 
 if __name__=='__main__':
-    web.run_app(app(os.getenv('STORE','127.0.0.1:6379')),host=os.getenv('BIND','127.0.0.1'),
+    if len(os.getenv('VGATE_KEY',''))<32:
+        raise SystemExit('Set a private VGATE_KEY of at least 32 bytes')
+    web.run_app(app(os.getenv('STORE','127.0.0.1:6379'),os.getenv('REPLAY','redis'),
+                    int(os.getenv('TIMEOUT_MS','1000'))),host=os.getenv('BIND','127.0.0.1'),
                 port=8080,access_log=None)

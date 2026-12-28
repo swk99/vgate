@@ -17,19 +17,20 @@ Without --store the driver starts a loopback HTTP service and a minimal in-memor
 
 ```sh
 mkdir -p runs
+export VGATE_KEY=$(openssl rand -hex 32)
 export LOCAL_UID=$(id -u) LOCAL_GID=$(id -g)
 docker compose --profile bench build
 docker compose run --rm load --delay 0 5 30 --warm 1 --seconds 5 --rate 100 --out runs/docker.csv
 docker compose down
 ```
 
-On Windows PowerShell create the folder with `New-Item -Type Directory -Force runs` and omit the export line. Use a fresh output name per invocation. There are no published Compose ports. [GKE instructions](deploy/README.md) are separate and optional. No cloud resources are created by the local commands.
+On Windows PowerShell create the folder with `New-Item -Type Directory -Force runs` and set `$env:VGATE_KEY = [guid]::NewGuid().ToString("N")` once per lab run. Omit the UID/GID export. Use a fresh output name per invocation. There are no published Compose ports. [GKE instructions](deploy/README.md) are separate and optional. No cloud resources are created by the local commands.
 
 ## Six methods
 
-All methods use the same prefix checkpoint, session/version and fixed upcoming S. The edge builds the message during timed replay. Only the test harness knows the complete reference. The store is loaded with immutable, versioned records before measurement.
+All methods use the same server-owned prefix checkpoint, session/version and fixed upcoming S. The edge builds the message during timed replay. Only the test harness knows the complete reference. The store is loaded with immutable, versioned records before measurement.
 
-|CLI result|Information or action|Extra store round trips|
+|CLI result|Information or action|Recovery RPCs only|
 |---|---|---|
 |log|One GET of the entire missing segment as ASCII symbols|1|
 |state|Synchronous GET of the 6-bit pre-S DFA state stored in one byte|1|
@@ -48,14 +49,15 @@ At lengths 0 through 8 the distinct counts are 1, 3, 10, 18, 30, 40, 50, 61, 67.
 
 ## Protocol and metrics
 
-- A trusted replay driver sets X-Expected from independent scenario metadata. It must never come from an untrusted client. The packet binds policy, snapshot, session, checkpoint, method and length to its payload with a truncated HMAC. Snapshot IDs are immutable within a run. Rotate the key and policy ID if changing the policy. Reject missing packets, wrong session/version/method, or invalid tags with HTTP 503 HOLD. The driver checks these before every run. A duplicate of the same valid snapshot is idempotent. This harness has no persistent replay ledger or production identity service.
-- A valid ambiguous certificate triggers one batched read. hold is the fraction needing that fallback among completed decisions. log/state always read so their hold is zero. store_rpc counts logical GETs. Store failure or invalid input is a separate terminal HOLD counted in errors. No requests reach a real origin.
-- Arrival times follow a fixed schedule. p50/p95/p99 in ms start at the planned arrival and include driver queueing, encoding, HTTP, injected delay and any GET. start_lag_p99_ms diagnoses driver saturation. edge_us includes encoding and signing. resp_bytes counts RESP request and reply, http_body_bytes counts both HTTP bodies. Neither includes transport headers, HTTP headers, setup or replication. Capture interface counters separately for wire cost.
+- Protocol v2 ignores X-Expected. Only the benchmark setup provisions the checkpoint. The edge signs policy ID, session, version, uint64 sequence, gap length, method and payload. The fixed S is implicit in the protocol. Each lab session ID names one immutable snapshot. Never reissue an ID or restore stale admission data with a live signing key. No real HTTP request body is authenticated by this simulator.
+- Use [the admission guide](ADMISSION.md) for replay costs, restart behavior and integration tests. The response format changed in v2. The server and driver must use the same revision.
+- A valid ambiguous certificate triggers one batched read. hold is the fraction needing that fallback among completed decisions. log/state always read so their hold is zero. store_rpc counts recovery GETs. admission_rpc counts guard calls. total_rpc sums both. Store failure or invalid input is a separate terminal HOLD counted in errors. No requests reach a real origin.
+- Arrival times follow a fixed schedule. p50/p95/p99 in ms start at the planned arrival and include driver queueing, encoding, HTTP, injected delay and any GET. start_lag_p99_ms diagnoses driver saturation. edge_us includes encoding and signing. resp_bytes counts recovery RESP request and reply, admission_bytes counts guard RESP traffic, http_body_bytes counts both HTTP bodies. Neither includes transport headers, HTTP headers, setup or replication. Capture interface counters separately for wire cost.
 - CSV files are created exclusively. Failed, dropped and incorrect requests trigger nonzero exit after recording all rows. Quantiles cover completions only. Reject overloaded runs as latency evidence. Check client CPU and scheduled start lag. Reused HTTP connections can pin traffic to a subset of pods, so verify per-pod request distribution.
-- Synthetic traces use bench.sessions and left-pad short prefixes with N to fix d. --dist browse draws 10+d i.i.d. events with probabilities .70/.20/.07/.03 then appends S. Previous blocks are sticky. Mode order is shuffled within each block. Random identifiers isolate snapshots. Workload and order depend on --seed. Fixed delays are sleeps per GET, not network emulation.
+- Synthetic traces use bench.sessions and left-pad short prefixes with N to fix d. --dist browse draws 10+d i.i.d. events with probabilities .70/.20/.07/.03 then appends S. Previous blocks are sticky. Mode order is shuffled within each block. Random identifiers isolate snapshots. Workload and order depend on --seed. Fixed delays are sleeps per guard EVAL and recovery GET, not network emulation.
 
 ## Reproduction and scope
 
-[evidence](evidence) records a short loopback smoke run with Python 3.12.16 and aiohttp 3.14.5 using `python experiment.py --n 128 --rate 100 --seconds .4 --out runs/proof.csv`. It validates plumbing, not production latency. The committed Docker and GKE configurations require independent deployment validation.
+The original v1 [evidence](evidence/loopback.csv) records a short loopback smoke run with Python 3.12.16 and aiohttp 3.14.5 using `python experiment.py --n 128 --rate 100 --seconds .4 --out runs/proof.csv`. It validates plumbing, not production latency. The committed Docker and GKE configurations require independent deployment validation.
 
 The earlier [study](STUDY.md), results.json, bench.py and [1-bit ablation](ablation/README.md) use different protocols. Run `python compare.py` to regenerate the ablation CSV. The local single-principal toy HTTP demo is server.py. Use `python trace.py sample.csv` to exercise the route mapping. No private traffic, Bitcoin records or cloud credentials are included.

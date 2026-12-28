@@ -5,6 +5,11 @@ cd "$(dirname "$0")"
 [[ "$IMAGE" =~ ^[a-zA-Z0-9./:@_-]+$ ]]
 python3 -c 'import ipaddress,sys; a=ipaddress.IPv4Address(sys.argv[1]); assert a.is_private' "$LOAD_IP"
 for var in STORE VGATE_KEY REDIS_PASSWORD; do grep -Eq "^${var}=.+" "$CONFIG"; done
+grep -Eq '^VGATE_KEY=.{32,}$' "$CONFIG"
+if grep -q '^REPLAY=' "$CONFIG" && ! grep -qx 'REPLAY=redis' "$CONFIG"; then
+  echo 'Three replicas require shared admission' >&2
+  exit 1
+fi
 k=(kubectl --context "$CONTEXT")
 "${k[@]}" create namespace vgate-lab --dry-run=client -o yaml | "${k[@]}" apply -f -
 "${k[@]}" -n vgate-lab create secret generic vgate-config --from-env-file="$CONFIG" --dry-run=client -o yaml | "${k[@]}" apply -f -
