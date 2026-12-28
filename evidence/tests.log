@@ -1,0 +1,22 @@
+test_all_masks (test_gate.Tests.test_all_masks) ... ok
+test_checker (test_gate.Tests.test_checker) ... 127.0.0.1 - - [28/Dec/2026 13:49:16] "POST /check HTTP/1.1" 200 -
+127.0.0.1 - - [28/Dec/2026 13:49:16] "POST /check HTTP/1.1" 403 -
+127.0.0.1 - - [28/Dec/2026 13:49:16] "POST /check HTTP/1.1" 503 -
+127.0.0.1 - - [28/Dec/2026 13:49:16] "POST /check HTTP/1.1" 400 -
+ok
+test_order_and_peak (test_gate.Tests.test_order_and_peak) ... ok
+test_pre_origin (test_gate.Tests.test_pre_origin) ... 127.0.0.1 - - [28/Dec/2026 13:49:16] "GET /catalog HTTP/1.1" 200 -
+127.0.0.1 - - [28/Dec/2026 13:49:16] "POST /identity HTTP/1.1" 200 -
+127.0.0.1 - - [28/Dec/2026 13:49:16] "POST /export HTTP/1.1" 403 -
+127.0.0.1 - - [28/Dec/2026 13:49:16] "GET / HTTP/1.1" 403 -
+ok
+test_resolution (test_gate.Tests.test_resolution) ... ok
+test_timeout (test_gate.Tests.test_timeout) ... ok
+test_closure (test_replay.Proof.test_closure) ... ok
+test_exact (test_replay.Proof.test_exact) ... ok
+test_six (test_replay.Protocol.test_six) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.787s
+
+OK

@@ -1,0 +1,6 @@
+session,seq,method,path
+demo1,1,GET,/catalog
+demo2,1,GET,/
+demo1,2,POST,/identity
+demo2,2,POST,/export
+demo1,3,POST,/export

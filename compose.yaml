@@ -1,0 +1,32 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server","--save","","--appendonly","no"]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 2s
+      timeout: 1s
+      retries: 15
+  checker:
+    build: .
+    environment:
+      STORE: redis:6379
+    depends_on:
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  load:
+    build: .
+    profiles: ["bench"]
+    depends_on:
+      checker: {condition: service_healthy}
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    volumes: ["./runs:/app/runs"]
+    entrypoint: ["python","experiment.py"]
+    environment:
+      STORE: redis:6379
+      URL: http://checker:8080
+    command: ["--delay","0","5","30","--out","runs/docker.csv"]
