@@ -4,25 +4,27 @@ from pathlib import Path
 from secrets import randbits
 import aiohttp
 from aiohttp import web
-from service import MODES, app, make, header, key, state, HEADER
+from service import MODES, app, make, key, state, HEADER, RESULT
+from replay import provision
+from itertools import count as counter
 from storage import Store, fixture
 from bench import sessions
 from gate import run, TAU
 
 def workload(n,seed,d,dist):
     rng=random.Random(seed)
-    base=randbits(40)<<24
     for i,(_,s) in enumerate(sessions(n,seed)):
         if dist=='browse':
             seq=''.join(rng.choices('NRAS',weights=[70,20,7,3],k=10+d))
         else:
             seq=s[:-1].rjust(d,'N')
         prefix,g=seq[:-d],seq[-d:]
-        yield base+i,1,state(prefix),g,run(seq+'S')[-1]>=TAU
+        yield randbits(64),1,state(prefix),g,run(seq+'S')[-1]>=TAU
 
 async def prepare(store,rows):
     async def put(row):
         sid,v,q,g,_=row
+        await provision(store,sid,v,len(g),q)
         await store.put(key(sid,v,b'g'),g.encode())
         await store.put(key(sid,v,b's'),bytes([state(g,q)]))
     for i in range(0,len(rows),32):
@@ -31,7 +33,7 @@ async def prepare(store,rows):
 def pct(values,p):
     return sorted(values)[math.ceil(p*len(values))-1] if values else None
 
-async def trial(client,url,rows,mode,delay,rate,duration,limit):
+async def trial(client,url,rows,mode,delay,rate,seqs,backend,duration,limit):
     now=time.perf_counter
     samples=[]
     pending=set()
@@ -39,19 +41,21 @@ async def trial(client,url,rows,mode,delay,rate,duration,limit):
     start=now()
     n=max(1,round(rate*duration))
     async def send(i,target):
-        sid,v,q,g,ref=rows[i%len(rows)]
+        sid,v,_,g,ref=rows[i%len(rows)]
         t=now()
-        packet=make(mode,sid,v,q,g)
+        packet=make(mode,sid,v,next(seqs[sid]),g)
         edge=(now()-t)*1e6
         try:
             async with client.post(url+'/check',data=packet,headers={
-                'X-Expected':header(mode,sid,v,q,len(g)).hex(),'X-Delay':str(delay)}) as res:
+                'X-Delay':str(delay)}) as res:
                 data=await res.read()
                 if res.status!=200:
                     return
-                vote,hold,rpc,size=struct.unpack('!BBBI',data)
+                vote,hold,rpc,size,guard,guard_size,local=RESULT.unpack(data)
+                if bool(local)!=(backend=='local'):
+                    raise RuntimeError('wrong replay backend')
                 samples.append(((now()-target)*1000,(t-target)*1000,edge,hold,rpc,
-                                size,len(packet)+len(data),int(vote!=ref)))
+                                size,len(packet)+len(data),int(vote!=ref),guard,guard_size))
         except (aiohttp.ClientError,TimeoutError,struct.error):
             return
     for i in range(n):
@@ -67,23 +71,44 @@ async def trial(client,url,rows,mode,delay,rate,duration,limit):
         await asyncio.gather(*pending)
     elapsed=max(duration,now()-start)
     count=len(samples)
-    lat,late,edge,hold,rpc,size,body,wrong=zip(*samples) if count else ((),)*8
+    lat,late,edge,hold,rpc,size,body,wrong,guard,guard_size=zip(*samples) if count else ((),)*10
     mean=lambda a: sum(a)/count if count else None
     return dict(mode=mode,delay_ms=delay,rate=rate,offered=n,completed=count,
                 dropped=dropped,errors=n-count-dropped,achieved_rps=count/elapsed,
                 p50_ms=pct(lat,.5),p95_ms=pct(lat,.95),p99_ms=pct(lat,.99),
                 start_lag_p99_ms=pct(late,.99),edge_us=mean(edge),hold=mean(hold),
                 store_rpc=mean(rpc),resp_bytes=mean(size),http_body_bytes=mean(body),
-                mismatches=sum(wrong))
+                replay=backend,admission_rpc=mean(guard),admission_bytes=mean(guard_size),
+                total_rpc=mean([a+b for a,b in zip(guard,rpc)]),mismatches=sum(wrong))
 
-async def faults(client,url):
-    h=header('summary',1,2,0,2)
-    good=make('summary',1,2,0,'RA')
-    for bad in (h,make('summary',1,1,0,'RA'),make('summary',2,2,0,'RA'),
-                good[:-1]+bytes([good[-1]^1]),make('contains',1,2,0,'RA')):
-        async with client.post(url+'/check',data=bad,headers={'X-Expected':h.hex()}) as r:
-            if r.status!=503 or await r.text()!='HOLD':
-                raise RuntimeError('unsafe fault handling')
+async def faults(client,url,store,backend):
+    sid=randbits(64)
+    await provision(store,sid,2,2,0)
+    good=make('summary',sid,2,2,'RA')
+    async def send(packet):
+        async with client.post(url+'/check',data=packet,headers={
+            'X-Expected':packet[:HEADER.size].hex()}) as r:
+            return r.status,await r.read()
+    for bad in (good[:HEADER.size],make('summary',sid,1,3,'RA'),
+                good[:-1]+bytes([good[-1]^1])):
+        if await send(bad)!=(503,b'HOLD'):
+            raise RuntimeError('unsafe fault handling')
+    code,data=await send(good)
+    if code!=200 or RESULT.unpack(data)[-1]!=(backend=='local'):
+        raise RuntimeError('check signing key, store and replay backend')
+    for stale in (good,make('summary',sid,2,1,'RA')):
+        if await send(stale)!=(503,b'HOLD'):
+            raise RuntimeError('replay was accepted')
+
+async def prime(client,url,rows,seqs):
+    # Install ownership before randomizing methods. Excluded from timed samples.
+    async def one(row):
+        sid,v,_,g,ref=row
+        async with client.post(url+'/check',data=make('raw',sid,v,next(seqs[sid]),g)) as res:
+            if res.status!=200 or RESULT.unpack(await res.read())[0]!=ref:
+                raise RuntimeError('cannot initialize local ownership')
+    for i in range(0,len(rows),32):
+        await asyncio.gather(*(one(row) for row in rows[i:i+32]))
 
 async def run_all(args,url,store):
     out=Path(args.out)
@@ -93,18 +118,21 @@ async def run_all(args,url,store):
     bad=0
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10),
              connector=aiohttp.TCPConnector(limit=args.limit)) as client:
-        await faults(client,url)
+        await faults(client,url,store,args.replay)
         with out.open('x',newline='') as f:
             for d in args.gaps:
                 rows=list(workload(args.n,args.seed,d,args.dist))
                 await prepare(store,rows)
+                seqs={r[0]:counter(1) for r in rows}
+                if args.replay=='local':
+                    await prime(client,url,rows,seqs)
                 for delay in args.delay:
                     for rate in args.rate:
                         for rep in range(args.repeat):
                             order=list(MODES)
                             rng.shuffle(order)
                             for mode in order:
-                                config=(client,url,rows,mode,delay,rate)
+                                config=(client,url,rows,mode,delay,rate,seqs,args.replay)
                                 if args.warm:
                                     await trial(*config,args.warm,args.limit)
                                 r=await trial(*config,args.seconds,args.limit)
@@ -130,7 +158,7 @@ async def main(args):
             raise ValueError('remote tests need --store')
         server,addr=await fixture()
     if not url:
-        runner=web.AppRunner(app(addr),access_log=None)
+        runner=web.AppRunner(app(addr,args.replay,args.timeout_ms),access_log=None)
         await runner.setup()
         await web.TCPSite(runner,'127.0.0.1',0).start()
         url='http://127.0.0.1:'+str(runner.addresses[0][1])
@@ -162,7 +190,13 @@ if __name__=='__main__':
     p.add_argument('--dist',choices=['synthetic','browse'],default='synthetic')
     p.add_argument('--n',type=int,default=4000)
     p.add_argument('--out',default='runs/local.csv')
+    p.add_argument('--replay',choices=['redis','local'],default=os.getenv('REPLAY','redis'))
+    p.add_argument('--timeout-ms',type=int,default=1000,help='embedded service deadline')
     a=p.parse_args()
+    if a.url and len(os.getenv('VGATE_KEY',''))<32:
+        p.error('set VGATE_KEY to match service')
+    if a.replay=='local' and a.replicas!=1:
+        p.error('local requires one checker process')
     if (min(a.rate)<=0 or not 1<=min(a.gaps)<=max(a.gaps)<=64 or
         min(a.repeat,a.seconds,a.n,a.limit)<=0 or a.warm<0 or a.n>=2**24):
         p.error('invalid workload bounds')

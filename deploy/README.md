@@ -61,3 +61,7 @@ python probe.py PRIMARY_IP:6379 REPLICA_IP:6379 100 60 > lag.csv
 This samples a monotonically increasing marker and compares replica visibility to the latest acknowledged write before each read. It is a lower estimate of outstanding records, affected by remote read time and serial writer throughput. Record actual achieved updates. This separate probe does not measure per-user HTTP gaps or prove that real deployments exhibit d=8.
 
 Remove the lab service and deployment when finished, wait for the forwarding rule to be released, and remove any dedicated cluster, test VMs, disks and registry artifacts you created. Verify billing resources independently.
+
+## Replay admission v2
+
+Keep REPLAY=redis for the three-pod deployment (the default). Use a fresh random VGATE_KEY shared by checker and driver. All pods must access the same authoritative Redis primary. Run the local-owner comparison on one process using [ADMISSION.md](../ADMISSION.md). TIMEOUT_MS may be included in the protected file. For the extended sweep add --gaps 2 8 32 64 in place of --gaps 2 8 and split the schedule by site. This doubles the main trial count.

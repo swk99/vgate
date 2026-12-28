@@ -5,6 +5,7 @@ from gate import ABC, run, TAU
 from summary import N, DFA, MASKS, PRE, BLOCK, encode, state, counts, classify
 from service import make, infer, pack, unpack, MODES, evaluate, key
 from storage import Store, fixture
+from replay import Admission
 from experiment import prepare, workload
 
 class Proof(unittest.TestCase):
@@ -40,17 +41,18 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
         server,addr=await fixture()
         store=Store(addr)
         try:
+            admission=Admission(store)
             for d in (2,8):
                 rows=list(workload(20,42,d,'synthetic'))
                 await prepare(store,rows)
                 for sid,v,q,g,ref in rows:
-                    for mode in MODES:
-                        packet=make(mode,sid,v,q,g)
-                        r=await evaluate(packet,store,0)
+                    for seq,mode in enumerate(MODES,1):
+                        packet=make(mode,sid,v,seq,g)
+                        r=await evaluate(packet,admission,0)
                         self.assertEqual(r[0],ref)
                         self.assertEqual(r[2],int(mode in ('log','state') or r[1]))
             with self.assertRaises(ValueError):
-                await evaluate(make('log',0,0,0,'RA'),store,0)
+                await evaluate(make('log',0,0,1,'RA'),admission,0)
         finally:
             store.close()
             server.close()

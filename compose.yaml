@@ -11,6 +11,9 @@ services:
     build: .
     environment:
       STORE: redis:6379
+      VGATE_KEY: "${VGATE_KEY:?set a private VGATE_KEY of at least 32 characters}"
+      REPLAY: "${REPLAY:-redis}"
+      TIMEOUT_MS: "${TIMEOUT_MS:-1000}"
     depends_on:
       redis: {condition: service_healthy}
     healthcheck:
@@ -28,5 +31,7 @@ services:
     entrypoint: ["python","experiment.py"]
     environment:
       STORE: redis:6379
+      VGATE_KEY: "${VGATE_KEY:?set a private VGATE_KEY of at least 32 characters}"
+      REPLAY: "${REPLAY:-redis}"
       URL: http://checker:8080
     command: ["--delay","0","5","30","--out","runs/docker.csv"]
