@@ -67,7 +67,7 @@ docker run --rm -p 127.0.0.1:6379:6379 redis:7.4-alpine
 python security.py --store 127.0.0.1:6379
 ```
 
-[The recorded run](evidence/security.csv) made 261,400 requests with no unexpected result and no wrong decision. Known limits: if a Redis admission record is lost and the same ID is registered again, shared admission accepts an old packet (1,400 of 1,400). With WINDOW=1 a valid packet that arrives after a later one is refused. These tests check the protocol in this lab, not attacks on a real web application.
+[The recorded run](evidence/security.csv) made 266,600 requests with no unexpected result and no wrong decision. Known limits: with local owners, old packets pass from the moment Redis marks a session as replaced until its owner confirms (2,400 of 2,400). If a Redis admission record is lost and the same ID is registered again, shared admission accepts an old packet (1,400 of 1,400). With WINDOW=1 a valid packet that arrives after a later one is refused. These tests check the protocol in this lab, not attacks on a real web application.
 
 ## Reproduction and scope
 

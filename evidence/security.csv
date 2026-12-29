@@ -1,0 +1,675 @@
+case,replay,window,mode,expected,requests,passed,wrong,ok
+valid requests,redis,1,log,accept,300,300,0,1
+valid requests,redis,1,state,accept,300,300,0,1
+valid requests,redis,1,raw,accept,300,300,0,1
+valid requests,redis,1,none,accept,300,300,0,1
+valid requests,redis,1,contains,accept,300,300,0,1
+valid requests,redis,1,summary,accept,300,300,0,1
+valid requests,redis,1,fused,accept,300,300,0,1
+"valid, reordered",redis,1,log,hold,200,0,0,1
+"valid, reordered",redis,1,state,hold,200,0,0,1
+"valid, reordered",redis,1,raw,hold,200,0,0,1
+"valid, reordered",redis,1,none,hold,200,0,0,1
+"valid, reordered",redis,1,contains,hold,200,0,0,1
+"valid, reordered",redis,1,summary,hold,200,0,0,1
+"valid, reordered",redis,1,fused,hold,200,0,0,1
+replay,redis,1,log,hold,300,0,0,1
+replay,redis,1,state,hold,300,0,0,1
+replay,redis,1,raw,hold,300,0,0,1
+replay,redis,1,none,hold,300,0,0,1
+replay,redis,1,contains,hold,300,0,0,1
+replay,redis,1,summary,hold,300,0,0,1
+replay,redis,1,fused,hold,300,0,0,1
+"replay, 20 at once",redis,1,log,hold,1900,0,0,1
+"replay, 20 at once",redis,1,state,hold,1900,0,0,1
+"replay, 20 at once",redis,1,raw,hold,1900,0,0,1
+"replay, 20 at once",redis,1,none,hold,1900,0,0,1
+"replay, 20 at once",redis,1,contains,hold,1900,0,0,1
+"replay, 20 at once",redis,1,summary,hold,1900,0,0,1
+"replay, 20 at once",redis,1,fused,hold,1900,0,0,1
+replay to another checker,redis,1,log,hold,200,0,0,1
+replay to another checker,redis,1,state,hold,200,0,0,1
+replay to another checker,redis,1,raw,hold,200,0,0,1
+replay to another checker,redis,1,none,hold,200,0,0,1
+replay to another checker,redis,1,contains,hold,200,0,0,1
+replay to another checker,redis,1,summary,hold,200,0,0,1
+replay to another checker,redis,1,fused,hold,200,0,0,1
+old unused number,redis,1,log,hold,300,0,0,1
+old unused number,redis,1,state,hold,300,0,0,1
+old unused number,redis,1,raw,hold,300,0,0,1
+old unused number,redis,1,none,hold,300,0,0,1
+old unused number,redis,1,contains,hold,300,0,0,1
+old unused number,redis,1,summary,hold,300,0,0,1
+old unused number,redis,1,fused,hold,300,0,0,1
+one bit changed,redis,1,log,hold,3900,0,0,1
+one bit changed,redis,1,state,hold,3900,0,0,1
+one bit changed,redis,1,raw,hold,4100,0,0,1
+one bit changed,redis,1,none,hold,3900,0,0,1
+one bit changed,redis,1,contains,hold,4000,0,0,1
+one bit changed,redis,1,summary,hold,4000,0,0,1
+one bit changed,redis,1,fused,hold,3900,0,0,1
+cut or extended,redis,1,log,hold,300,0,0,1
+cut or extended,redis,1,state,hold,300,0,0,1
+cut or extended,redis,1,raw,hold,300,0,0,1
+cut or extended,redis,1,none,hold,300,0,0,1
+cut or extended,redis,1,contains,hold,300,0,0,1
+cut or extended,redis,1,summary,hold,300,0,0,1
+cut or extended,redis,1,fused,hold,300,0,0,1
+wrong key,redis,1,log,hold,100,0,0,1
+wrong key,redis,1,state,hold,100,0,0,1
+wrong key,redis,1,raw,hold,100,0,0,1
+wrong key,redis,1,none,hold,100,0,0,1
+wrong key,redis,1,contains,hold,100,0,0,1
+wrong key,redis,1,summary,hold,100,0,0,1
+wrong key,redis,1,fused,hold,100,0,0,1
+payload of another session,redis,1,log,hold,100,0,0,1
+payload of another session,redis,1,state,hold,100,0,0,1
+payload of another session,redis,1,raw,hold,100,0,0,1
+payload of another session,redis,1,none,hold,100,0,0,1
+payload of another session,redis,1,contains,hold,100,0,0,1
+payload of another session,redis,1,summary,hold,100,0,0,1
+payload of another session,redis,1,fused,hold,100,0,0,1
+method byte changed,redis,1,log,hold,700,0,0,1
+method byte changed,redis,1,state,hold,700,0,0,1
+method byte changed,redis,1,raw,hold,700,0,0,1
+method byte changed,redis,1,none,hold,700,0,0,1
+method byte changed,redis,1,contains,hold,700,0,0,1
+method byte changed,redis,1,summary,hold,700,0,0,1
+method byte changed,redis,1,fused,hold,700,0,0,1
+"other policy version, signed",redis,1,log,hold,100,0,0,1
+"other policy version, signed",redis,1,state,hold,100,0,0,1
+"other policy version, signed",redis,1,raw,hold,100,0,0,1
+"other policy version, signed",redis,1,none,hold,100,0,0,1
+"other policy version, signed",redis,1,contains,hold,100,0,0,1
+"other policy version, signed",redis,1,summary,hold,100,0,0,1
+"other policy version, signed",redis,1,fused,hold,100,0,0,1
+"other snapshot version, signed",redis,1,log,hold,100,0,0,1
+"other snapshot version, signed",redis,1,state,hold,100,0,0,1
+"other snapshot version, signed",redis,1,raw,hold,100,0,0,1
+"other snapshot version, signed",redis,1,none,hold,100,0,0,1
+"other snapshot version, signed",redis,1,contains,hold,100,0,0,1
+"other snapshot version, signed",redis,1,summary,hold,100,0,0,1
+"other snapshot version, signed",redis,1,fused,hold,100,0,0,1
+"other gap length, signed",redis,1,log,hold,100,0,0,1
+"other gap length, signed",redis,1,state,hold,100,0,0,1
+"other gap length, signed",redis,1,raw,hold,100,0,0,1
+"other gap length, signed",redis,1,none,hold,100,0,0,1
+"other gap length, signed",redis,1,contains,hold,100,0,0,1
+"other gap length, signed",redis,1,summary,hold,100,0,0,1
+"other gap length, signed",redis,1,fused,hold,100,0,0,1
+"unknown session, signed",redis,1,log,hold,100,0,0,1
+"unknown session, signed",redis,1,state,hold,100,0,0,1
+"unknown session, signed",redis,1,raw,hold,100,0,0,1
+"unknown session, signed",redis,1,none,hold,100,0,0,1
+"unknown session, signed",redis,1,contains,hold,100,0,0,1
+"unknown session, signed",redis,1,summary,hold,100,0,0,1
+"unknown session, signed",redis,1,fused,hold,100,0,0,1
+old session after rotation,redis,1,log,hold,400,0,0,1
+old session after rotation,redis,1,state,hold,400,0,0,1
+old session after rotation,redis,1,raw,hold,400,0,0,1
+old session after rotation,redis,1,none,hold,400,0,0,1
+old session after rotation,redis,1,contains,hold,400,0,0,1
+old session after rotation,redis,1,summary,hold,400,0,0,1
+old session after rotation,redis,1,fused,hold,400,0,0,1
+"old session, owner not told yet",redis,1,log,hold,200,0,0,1
+"old session, owner not told yet",redis,1,state,hold,200,0,0,1
+"old session, owner not told yet",redis,1,raw,hold,200,0,0,1
+"old session, owner not told yet",redis,1,none,hold,200,0,0,1
+"old session, owner not told yet",redis,1,contains,hold,200,0,0,1
+"old session, owner not told yet",redis,1,summary,hold,200,0,0,1
+"old session, owner not told yet",redis,1,fused,hold,200,0,0,1
+new session after rotation,redis,1,log,accept,100,100,0,1
+new session after rotation,redis,1,state,accept,100,100,0,1
+new session after rotation,redis,1,raw,accept,100,100,0,1
+new session after rotation,redis,1,none,accept,100,100,0,1
+new session after rotation,redis,1,contains,accept,100,100,0,1
+new session after rotation,redis,1,summary,accept,100,100,0,1
+new session after rotation,redis,1,fused,accept,100,100,0,1
+forged revocation,redis,1,log,hold,100,0,0,1
+forged revocation,redis,1,state,hold,100,0,0,1
+forged revocation,redis,1,raw,hold,100,0,0,1
+forged revocation,redis,1,none,hold,100,0,0,1
+forged revocation,redis,1,contains,hold,100,0,0,1
+forged revocation,redis,1,summary,hold,100,0,0,1
+forged revocation,redis,1,fused,hold,100,0,0,1
+"replay, admission record lost",redis,1,log,hold,100,0,0,1
+"replay, admission record lost",redis,1,state,hold,100,0,0,1
+"replay, admission record lost",redis,1,raw,hold,100,0,0,1
+"replay, admission record lost",redis,1,none,hold,100,0,0,1
+"replay, admission record lost",redis,1,contains,hold,100,0,0,1
+"replay, admission record lost",redis,1,summary,hold,100,0,0,1
+"replay, admission record lost",redis,1,fused,hold,100,0,0,1
+log and state records lost,redis,1,log,hold,100,0,0,1
+log and state records lost,redis,1,state,hold,100,0,0,1
+log and state records lost,redis,1,raw,accept,100,100,0,1
+log and state records lost,redis,1,none,safe,100,9,0,1
+log and state records lost,redis,1,contains,safe,100,66,0,1
+log and state records lost,redis,1,summary,accept,100,100,0,1
+log and state records lost,redis,1,fused,hold,100,0,0,1
+log and state records corrupt,redis,1,log,hold,100,0,0,1
+log and state records corrupt,redis,1,state,hold,100,0,0,1
+log and state records corrupt,redis,1,raw,accept,100,100,0,1
+log and state records corrupt,redis,1,none,safe,100,8,0,1
+log and state records corrupt,redis,1,contains,safe,100,0,0,1
+log and state records corrupt,redis,1,summary,accept,100,100,0,1
+log and state records corrupt,redis,1,fused,hold,100,0,0,1
+"replay, record lost and ID reused",redis,1,log,limit,100,100,0,1
+"replay, record lost and ID reused",redis,1,state,limit,100,100,0,1
+"replay, record lost and ID reused",redis,1,raw,limit,100,100,0,1
+"replay, record lost and ID reused",redis,1,none,limit,100,100,0,1
+"replay, record lost and ID reused",redis,1,contains,limit,100,100,0,1
+"replay, record lost and ID reused",redis,1,summary,limit,100,100,0,1
+"replay, record lost and ID reused",redis,1,fused,limit,100,100,0,1
+"new request, Redis down",redis,1,log,hold,100,0,0,1
+"replay, Redis down",redis,1,log,hold,100,0,0,1
+"new request, Redis down",redis,1,state,hold,100,0,0,1
+"replay, Redis down",redis,1,state,hold,100,0,0,1
+"new request, Redis down",redis,1,raw,hold,100,0,0,1
+"replay, Redis down",redis,1,raw,hold,100,0,0,1
+"new request, Redis down",redis,1,none,hold,100,0,0,1
+"replay, Redis down",redis,1,none,hold,100,0,0,1
+"new request, Redis down",redis,1,contains,hold,100,0,0,1
+"replay, Redis down",redis,1,contains,hold,100,0,0,1
+"new request, Redis down",redis,1,summary,hold,100,0,0,1
+"replay, Redis down",redis,1,summary,hold,100,0,0,1
+"new request, Redis down",redis,1,fused,hold,100,0,0,1
+"replay, Redis down",redis,1,fused,hold,100,0,0,1
+valid requests,redis,32,log,accept,300,300,0,1
+valid requests,redis,32,state,accept,300,300,0,1
+valid requests,redis,32,raw,accept,300,300,0,1
+valid requests,redis,32,none,accept,300,300,0,1
+valid requests,redis,32,contains,accept,300,300,0,1
+valid requests,redis,32,summary,accept,300,300,0,1
+valid requests,redis,32,fused,accept,300,300,0,1
+"valid, reordered",redis,32,log,accept,200,200,0,1
+"valid, reordered",redis,32,state,accept,200,200,0,1
+"valid, reordered",redis,32,raw,accept,200,200,0,1
+"valid, reordered",redis,32,none,accept,200,200,0,1
+"valid, reordered",redis,32,contains,accept,200,200,0,1
+"valid, reordered",redis,32,summary,accept,200,200,0,1
+"valid, reordered",redis,32,fused,accept,200,200,0,1
+replay,redis,32,log,hold,300,0,0,1
+replay,redis,32,state,hold,300,0,0,1
+replay,redis,32,raw,hold,300,0,0,1
+replay,redis,32,none,hold,300,0,0,1
+replay,redis,32,contains,hold,300,0,0,1
+replay,redis,32,summary,hold,300,0,0,1
+replay,redis,32,fused,hold,300,0,0,1
+"replay, 20 at once",redis,32,log,hold,1900,0,0,1
+"replay, 20 at once",redis,32,state,hold,1900,0,0,1
+"replay, 20 at once",redis,32,raw,hold,1900,0,0,1
+"replay, 20 at once",redis,32,none,hold,1900,0,0,1
+"replay, 20 at once",redis,32,contains,hold,1900,0,0,1
+"replay, 20 at once",redis,32,summary,hold,1900,0,0,1
+"replay, 20 at once",redis,32,fused,hold,1900,0,0,1
+replay to another checker,redis,32,log,hold,200,0,0,1
+replay to another checker,redis,32,state,hold,200,0,0,1
+replay to another checker,redis,32,raw,hold,200,0,0,1
+replay to another checker,redis,32,none,hold,200,0,0,1
+replay to another checker,redis,32,contains,hold,200,0,0,1
+replay to another checker,redis,32,summary,hold,200,0,0,1
+replay to another checker,redis,32,fused,hold,200,0,0,1
+old unused number,redis,32,log,hold,300,0,0,1
+old unused number,redis,32,state,hold,300,0,0,1
+old unused number,redis,32,raw,hold,300,0,0,1
+old unused number,redis,32,none,hold,300,0,0,1
+old unused number,redis,32,contains,hold,300,0,0,1
+old unused number,redis,32,summary,hold,300,0,0,1
+old unused number,redis,32,fused,hold,300,0,0,1
+one bit changed,redis,32,log,hold,3900,0,0,1
+one bit changed,redis,32,state,hold,3900,0,0,1
+one bit changed,redis,32,raw,hold,4100,0,0,1
+one bit changed,redis,32,none,hold,3900,0,0,1
+one bit changed,redis,32,contains,hold,4000,0,0,1
+one bit changed,redis,32,summary,hold,4000,0,0,1
+one bit changed,redis,32,fused,hold,3900,0,0,1
+cut or extended,redis,32,log,hold,300,0,0,1
+cut or extended,redis,32,state,hold,300,0,0,1
+cut or extended,redis,32,raw,hold,300,0,0,1
+cut or extended,redis,32,none,hold,300,0,0,1
+cut or extended,redis,32,contains,hold,300,0,0,1
+cut or extended,redis,32,summary,hold,300,0,0,1
+cut or extended,redis,32,fused,hold,300,0,0,1
+wrong key,redis,32,log,hold,100,0,0,1
+wrong key,redis,32,state,hold,100,0,0,1
+wrong key,redis,32,raw,hold,100,0,0,1
+wrong key,redis,32,none,hold,100,0,0,1
+wrong key,redis,32,contains,hold,100,0,0,1
+wrong key,redis,32,summary,hold,100,0,0,1
+wrong key,redis,32,fused,hold,100,0,0,1
+payload of another session,redis,32,log,hold,100,0,0,1
+payload of another session,redis,32,state,hold,100,0,0,1
+payload of another session,redis,32,raw,hold,100,0,0,1
+payload of another session,redis,32,none,hold,100,0,0,1
+payload of another session,redis,32,contains,hold,100,0,0,1
+payload of another session,redis,32,summary,hold,100,0,0,1
+payload of another session,redis,32,fused,hold,100,0,0,1
+method byte changed,redis,32,log,hold,700,0,0,1
+method byte changed,redis,32,state,hold,700,0,0,1
+method byte changed,redis,32,raw,hold,700,0,0,1
+method byte changed,redis,32,none,hold,700,0,0,1
+method byte changed,redis,32,contains,hold,700,0,0,1
+method byte changed,redis,32,summary,hold,700,0,0,1
+method byte changed,redis,32,fused,hold,700,0,0,1
+"other policy version, signed",redis,32,log,hold,100,0,0,1
+"other policy version, signed",redis,32,state,hold,100,0,0,1
+"other policy version, signed",redis,32,raw,hold,100,0,0,1
+"other policy version, signed",redis,32,none,hold,100,0,0,1
+"other policy version, signed",redis,32,contains,hold,100,0,0,1
+"other policy version, signed",redis,32,summary,hold,100,0,0,1
+"other policy version, signed",redis,32,fused,hold,100,0,0,1
+"other snapshot version, signed",redis,32,log,hold,100,0,0,1
+"other snapshot version, signed",redis,32,state,hold,100,0,0,1
+"other snapshot version, signed",redis,32,raw,hold,100,0,0,1
+"other snapshot version, signed",redis,32,none,hold,100,0,0,1
+"other snapshot version, signed",redis,32,contains,hold,100,0,0,1
+"other snapshot version, signed",redis,32,summary,hold,100,0,0,1
+"other snapshot version, signed",redis,32,fused,hold,100,0,0,1
+"other gap length, signed",redis,32,log,hold,100,0,0,1
+"other gap length, signed",redis,32,state,hold,100,0,0,1
+"other gap length, signed",redis,32,raw,hold,100,0,0,1
+"other gap length, signed",redis,32,none,hold,100,0,0,1
+"other gap length, signed",redis,32,contains,hold,100,0,0,1
+"other gap length, signed",redis,32,summary,hold,100,0,0,1
+"other gap length, signed",redis,32,fused,hold,100,0,0,1
+"unknown session, signed",redis,32,log,hold,100,0,0,1
+"unknown session, signed",redis,32,state,hold,100,0,0,1
+"unknown session, signed",redis,32,raw,hold,100,0,0,1
+"unknown session, signed",redis,32,none,hold,100,0,0,1
+"unknown session, signed",redis,32,contains,hold,100,0,0,1
+"unknown session, signed",redis,32,summary,hold,100,0,0,1
+"unknown session, signed",redis,32,fused,hold,100,0,0,1
+old session after rotation,redis,32,log,hold,400,0,0,1
+old session after rotation,redis,32,state,hold,400,0,0,1
+old session after rotation,redis,32,raw,hold,400,0,0,1
+old session after rotation,redis,32,none,hold,400,0,0,1
+old session after rotation,redis,32,contains,hold,400,0,0,1
+old session after rotation,redis,32,summary,hold,400,0,0,1
+old session after rotation,redis,32,fused,hold,400,0,0,1
+"old session, owner not told yet",redis,32,log,hold,200,0,0,1
+"old session, owner not told yet",redis,32,state,hold,200,0,0,1
+"old session, owner not told yet",redis,32,raw,hold,200,0,0,1
+"old session, owner not told yet",redis,32,none,hold,200,0,0,1
+"old session, owner not told yet",redis,32,contains,hold,200,0,0,1
+"old session, owner not told yet",redis,32,summary,hold,200,0,0,1
+"old session, owner not told yet",redis,32,fused,hold,200,0,0,1
+new session after rotation,redis,32,log,accept,100,100,0,1
+new session after rotation,redis,32,state,accept,100,100,0,1
+new session after rotation,redis,32,raw,accept,100,100,0,1
+new session after rotation,redis,32,none,accept,100,100,0,1
+new session after rotation,redis,32,contains,accept,100,100,0,1
+new session after rotation,redis,32,summary,accept,100,100,0,1
+new session after rotation,redis,32,fused,accept,100,100,0,1
+forged revocation,redis,32,log,hold,100,0,0,1
+forged revocation,redis,32,state,hold,100,0,0,1
+forged revocation,redis,32,raw,hold,100,0,0,1
+forged revocation,redis,32,none,hold,100,0,0,1
+forged revocation,redis,32,contains,hold,100,0,0,1
+forged revocation,redis,32,summary,hold,100,0,0,1
+forged revocation,redis,32,fused,hold,100,0,0,1
+"replay, admission record lost",redis,32,log,hold,100,0,0,1
+"replay, admission record lost",redis,32,state,hold,100,0,0,1
+"replay, admission record lost",redis,32,raw,hold,100,0,0,1
+"replay, admission record lost",redis,32,none,hold,100,0,0,1
+"replay, admission record lost",redis,32,contains,hold,100,0,0,1
+"replay, admission record lost",redis,32,summary,hold,100,0,0,1
+"replay, admission record lost",redis,32,fused,hold,100,0,0,1
+log and state records lost,redis,32,log,hold,100,0,0,1
+log and state records lost,redis,32,state,hold,100,0,0,1
+log and state records lost,redis,32,raw,accept,100,100,0,1
+log and state records lost,redis,32,none,safe,100,9,0,1
+log and state records lost,redis,32,contains,safe,100,66,0,1
+log and state records lost,redis,32,summary,accept,100,100,0,1
+log and state records lost,redis,32,fused,hold,100,0,0,1
+log and state records corrupt,redis,32,log,hold,100,0,0,1
+log and state records corrupt,redis,32,state,hold,100,0,0,1
+log and state records corrupt,redis,32,raw,accept,100,100,0,1
+log and state records corrupt,redis,32,none,safe,100,8,0,1
+log and state records corrupt,redis,32,contains,safe,100,0,0,1
+log and state records corrupt,redis,32,summary,accept,100,100,0,1
+log and state records corrupt,redis,32,fused,hold,100,0,0,1
+"replay, record lost and ID reused",redis,32,log,limit,100,100,0,1
+"replay, record lost and ID reused",redis,32,state,limit,100,100,0,1
+"replay, record lost and ID reused",redis,32,raw,limit,100,100,0,1
+"replay, record lost and ID reused",redis,32,none,limit,100,100,0,1
+"replay, record lost and ID reused",redis,32,contains,limit,100,100,0,1
+"replay, record lost and ID reused",redis,32,summary,limit,100,100,0,1
+"replay, record lost and ID reused",redis,32,fused,limit,100,100,0,1
+"new request, Redis down",redis,32,log,hold,100,0,0,1
+"replay, Redis down",redis,32,log,hold,100,0,0,1
+"new request, Redis down",redis,32,state,hold,100,0,0,1
+"replay, Redis down",redis,32,state,hold,100,0,0,1
+"new request, Redis down",redis,32,raw,hold,100,0,0,1
+"replay, Redis down",redis,32,raw,hold,100,0,0,1
+"new request, Redis down",redis,32,none,hold,100,0,0,1
+"replay, Redis down",redis,32,none,hold,100,0,0,1
+"new request, Redis down",redis,32,contains,hold,100,0,0,1
+"replay, Redis down",redis,32,contains,hold,100,0,0,1
+"new request, Redis down",redis,32,summary,hold,100,0,0,1
+"replay, Redis down",redis,32,summary,hold,100,0,0,1
+"new request, Redis down",redis,32,fused,hold,100,0,0,1
+"replay, Redis down",redis,32,fused,hold,100,0,0,1
+valid requests,local,1,log,accept,300,300,0,1
+valid requests,local,1,state,accept,300,300,0,1
+valid requests,local,1,raw,accept,300,300,0,1
+valid requests,local,1,none,accept,300,300,0,1
+valid requests,local,1,contains,accept,300,300,0,1
+valid requests,local,1,summary,accept,300,300,0,1
+"valid, reordered",local,1,log,hold,200,0,0,1
+"valid, reordered",local,1,state,hold,200,0,0,1
+"valid, reordered",local,1,raw,hold,200,0,0,1
+"valid, reordered",local,1,none,hold,200,0,0,1
+"valid, reordered",local,1,contains,hold,200,0,0,1
+"valid, reordered",local,1,summary,hold,200,0,0,1
+replay,local,1,log,hold,300,0,0,1
+replay,local,1,state,hold,300,0,0,1
+replay,local,1,raw,hold,300,0,0,1
+replay,local,1,none,hold,300,0,0,1
+replay,local,1,contains,hold,300,0,0,1
+replay,local,1,summary,hold,300,0,0,1
+"replay, 20 at once",local,1,log,hold,1900,0,0,1
+"replay, 20 at once",local,1,state,hold,1900,0,0,1
+"replay, 20 at once",local,1,raw,hold,1900,0,0,1
+"replay, 20 at once",local,1,none,hold,1900,0,0,1
+"replay, 20 at once",local,1,contains,hold,1900,0,0,1
+"replay, 20 at once",local,1,summary,hold,1900,0,0,1
+replay to another checker,local,1,log,hold,200,0,0,1
+replay to another checker,local,1,state,hold,200,0,0,1
+replay to another checker,local,1,raw,hold,200,0,0,1
+replay to another checker,local,1,none,hold,200,0,0,1
+replay to another checker,local,1,contains,hold,200,0,0,1
+replay to another checker,local,1,summary,hold,200,0,0,1
+old unused number,local,1,log,hold,300,0,0,1
+old unused number,local,1,state,hold,300,0,0,1
+old unused number,local,1,raw,hold,300,0,0,1
+old unused number,local,1,none,hold,300,0,0,1
+old unused number,local,1,contains,hold,300,0,0,1
+old unused number,local,1,summary,hold,300,0,0,1
+one bit changed,local,1,log,hold,3900,0,0,1
+one bit changed,local,1,state,hold,3900,0,0,1
+one bit changed,local,1,raw,hold,4100,0,0,1
+one bit changed,local,1,none,hold,3900,0,0,1
+one bit changed,local,1,contains,hold,4000,0,0,1
+one bit changed,local,1,summary,hold,4000,0,0,1
+cut or extended,local,1,log,hold,300,0,0,1
+cut or extended,local,1,state,hold,300,0,0,1
+cut or extended,local,1,raw,hold,300,0,0,1
+cut or extended,local,1,none,hold,300,0,0,1
+cut or extended,local,1,contains,hold,300,0,0,1
+cut or extended,local,1,summary,hold,300,0,0,1
+wrong key,local,1,log,hold,100,0,0,1
+wrong key,local,1,state,hold,100,0,0,1
+wrong key,local,1,raw,hold,100,0,0,1
+wrong key,local,1,none,hold,100,0,0,1
+wrong key,local,1,contains,hold,100,0,0,1
+wrong key,local,1,summary,hold,100,0,0,1
+payload of another session,local,1,log,hold,100,0,0,1
+payload of another session,local,1,state,hold,100,0,0,1
+payload of another session,local,1,raw,hold,100,0,0,1
+payload of another session,local,1,none,hold,100,0,0,1
+payload of another session,local,1,contains,hold,100,0,0,1
+payload of another session,local,1,summary,hold,100,0,0,1
+method byte changed,local,1,log,hold,700,0,0,1
+method byte changed,local,1,state,hold,700,0,0,1
+method byte changed,local,1,raw,hold,700,0,0,1
+method byte changed,local,1,none,hold,700,0,0,1
+method byte changed,local,1,contains,hold,700,0,0,1
+method byte changed,local,1,summary,hold,700,0,0,1
+"other policy version, signed",local,1,log,hold,100,0,0,1
+"other policy version, signed",local,1,state,hold,100,0,0,1
+"other policy version, signed",local,1,raw,hold,100,0,0,1
+"other policy version, signed",local,1,none,hold,100,0,0,1
+"other policy version, signed",local,1,contains,hold,100,0,0,1
+"other policy version, signed",local,1,summary,hold,100,0,0,1
+"other snapshot version, signed",local,1,log,hold,100,0,0,1
+"other snapshot version, signed",local,1,state,hold,100,0,0,1
+"other snapshot version, signed",local,1,raw,hold,100,0,0,1
+"other snapshot version, signed",local,1,none,hold,100,0,0,1
+"other snapshot version, signed",local,1,contains,hold,100,0,0,1
+"other snapshot version, signed",local,1,summary,hold,100,0,0,1
+"other gap length, signed",local,1,log,hold,100,0,0,1
+"other gap length, signed",local,1,state,hold,100,0,0,1
+"other gap length, signed",local,1,raw,hold,100,0,0,1
+"other gap length, signed",local,1,none,hold,100,0,0,1
+"other gap length, signed",local,1,contains,hold,100,0,0,1
+"other gap length, signed",local,1,summary,hold,100,0,0,1
+"unknown session, signed",local,1,log,hold,100,0,0,1
+"unknown session, signed",local,1,state,hold,100,0,0,1
+"unknown session, signed",local,1,raw,hold,100,0,0,1
+"unknown session, signed",local,1,none,hold,100,0,0,1
+"unknown session, signed",local,1,contains,hold,100,0,0,1
+"unknown session, signed",local,1,summary,hold,100,0,0,1
+old session after rotation,local,1,log,hold,400,0,0,1
+old session after rotation,local,1,state,hold,400,0,0,1
+old session after rotation,local,1,raw,hold,400,0,0,1
+old session after rotation,local,1,none,hold,400,0,0,1
+old session after rotation,local,1,contains,hold,400,0,0,1
+old session after rotation,local,1,summary,hold,400,0,0,1
+"old session, owner not told yet",local,1,log,limit,200,200,0,1
+"old session, owner not told yet",local,1,state,limit,200,200,0,1
+"old session, owner not told yet",local,1,raw,limit,200,200,0,1
+"old session, owner not told yet",local,1,none,limit,200,200,0,1
+"old session, owner not told yet",local,1,contains,limit,200,200,0,1
+"old session, owner not told yet",local,1,summary,limit,200,200,0,1
+new session after rotation,local,1,log,accept,100,100,0,1
+new session after rotation,local,1,state,accept,100,100,0,1
+new session after rotation,local,1,raw,accept,100,100,0,1
+new session after rotation,local,1,none,accept,100,100,0,1
+new session after rotation,local,1,contains,accept,100,100,0,1
+new session after rotation,local,1,summary,accept,100,100,0,1
+forged revocation,local,1,log,hold,100,0,0,1
+forged revocation,local,1,state,hold,100,0,0,1
+forged revocation,local,1,raw,hold,100,0,0,1
+forged revocation,local,1,none,hold,100,0,0,1
+forged revocation,local,1,contains,hold,100,0,0,1
+forged revocation,local,1,summary,hold,100,0,0,1
+"replay, admission record lost",local,1,log,hold,100,0,0,1
+"replay, admission record lost",local,1,state,hold,100,0,0,1
+"replay, admission record lost",local,1,raw,hold,100,0,0,1
+"replay, admission record lost",local,1,none,hold,100,0,0,1
+"replay, admission record lost",local,1,contains,hold,100,0,0,1
+"replay, admission record lost",local,1,summary,hold,100,0,0,1
+log and state records lost,local,1,log,hold,100,0,0,1
+log and state records lost,local,1,state,hold,100,0,0,1
+log and state records lost,local,1,raw,accept,100,100,0,1
+log and state records lost,local,1,none,safe,100,0,0,1
+log and state records lost,local,1,contains,safe,100,66,0,1
+log and state records lost,local,1,summary,accept,100,100,0,1
+log and state records corrupt,local,1,log,hold,100,0,0,1
+log and state records corrupt,local,1,state,hold,100,0,0,1
+log and state records corrupt,local,1,raw,accept,100,100,0,1
+log and state records corrupt,local,1,none,safe,100,0,0,1
+log and state records corrupt,local,1,contains,safe,100,73,0,1
+log and state records corrupt,local,1,summary,accept,100,100,0,1
+"replay, record lost and ID reused",local,1,log,hold,100,0,0,1
+"replay, record lost and ID reused",local,1,state,hold,100,0,0,1
+"replay, record lost and ID reused",local,1,raw,hold,100,0,0,1
+"replay, record lost and ID reused",local,1,none,hold,100,0,0,1
+"replay, record lost and ID reused",local,1,contains,hold,100,0,0,1
+"replay, record lost and ID reused",local,1,summary,hold,100,0,0,1
+"replay, owner restarted",local,1,log,hold,100,0,0,1
+"new request, owner restarted",local,1,log,hold,100,0,0,1
+"replay, owner restarted",local,1,state,hold,100,0,0,1
+"new request, owner restarted",local,1,state,hold,100,0,0,1
+"replay, owner restarted",local,1,raw,hold,100,0,0,1
+"new request, owner restarted",local,1,raw,hold,100,0,0,1
+"replay, owner restarted",local,1,none,hold,100,0,0,1
+"new request, owner restarted",local,1,none,hold,100,0,0,1
+"replay, owner restarted",local,1,contains,hold,100,0,0,1
+"new request, owner restarted",local,1,contains,hold,100,0,0,1
+"replay, owner restarted",local,1,summary,hold,100,0,0,1
+"new request, owner restarted",local,1,summary,hold,100,0,0,1
+"new request, Redis down",local,1,log,hold,100,0,0,1
+"replay, Redis down",local,1,log,hold,100,0,0,1
+"new request, Redis down",local,1,state,hold,100,0,0,1
+"replay, Redis down",local,1,state,hold,100,0,0,1
+"new request, Redis down",local,1,raw,accept,100,100,0,1
+"replay, Redis down",local,1,raw,hold,100,0,0,1
+"new request, Redis down",local,1,none,safe,100,0,0,1
+"replay, Redis down",local,1,none,hold,100,0,0,1
+"new request, Redis down",local,1,contains,safe,100,0,0,1
+"replay, Redis down",local,1,contains,hold,100,0,0,1
+"new request, Redis down",local,1,summary,accept,100,100,0,1
+"replay, Redis down",local,1,summary,hold,100,0,0,1
+valid requests,local,32,log,accept,300,300,0,1
+valid requests,local,32,state,accept,300,300,0,1
+valid requests,local,32,raw,accept,300,300,0,1
+valid requests,local,32,none,accept,300,300,0,1
+valid requests,local,32,contains,accept,300,300,0,1
+valid requests,local,32,summary,accept,300,300,0,1
+"valid, reordered",local,32,log,accept,200,200,0,1
+"valid, reordered",local,32,state,accept,200,200,0,1
+"valid, reordered",local,32,raw,accept,200,200,0,1
+"valid, reordered",local,32,none,accept,200,200,0,1
+"valid, reordered",local,32,contains,accept,200,200,0,1
+"valid, reordered",local,32,summary,accept,200,200,0,1
+replay,local,32,log,hold,300,0,0,1
+replay,local,32,state,hold,300,0,0,1
+replay,local,32,raw,hold,300,0,0,1
+replay,local,32,none,hold,300,0,0,1
+replay,local,32,contains,hold,300,0,0,1
+replay,local,32,summary,hold,300,0,0,1
+"replay, 20 at once",local,32,log,hold,1900,0,0,1
+"replay, 20 at once",local,32,state,hold,1900,0,0,1
+"replay, 20 at once",local,32,raw,hold,1900,0,0,1
+"replay, 20 at once",local,32,none,hold,1900,0,0,1
+"replay, 20 at once",local,32,contains,hold,1900,0,0,1
+"replay, 20 at once",local,32,summary,hold,1900,0,0,1
+replay to another checker,local,32,log,hold,200,0,0,1
+replay to another checker,local,32,state,hold,200,0,0,1
+replay to another checker,local,32,raw,hold,200,0,0,1
+replay to another checker,local,32,none,hold,200,0,0,1
+replay to another checker,local,32,contains,hold,200,0,0,1
+replay to another checker,local,32,summary,hold,200,0,0,1
+old unused number,local,32,log,hold,300,0,0,1
+old unused number,local,32,state,hold,300,0,0,1
+old unused number,local,32,raw,hold,300,0,0,1
+old unused number,local,32,none,hold,300,0,0,1
+old unused number,local,32,contains,hold,300,0,0,1
+old unused number,local,32,summary,hold,300,0,0,1
+one bit changed,local,32,log,hold,3900,0,0,1
+one bit changed,local,32,state,hold,3900,0,0,1
+one bit changed,local,32,raw,hold,4100,0,0,1
+one bit changed,local,32,none,hold,3900,0,0,1
+one bit changed,local,32,contains,hold,4000,0,0,1
+one bit changed,local,32,summary,hold,4000,0,0,1
+cut or extended,local,32,log,hold,300,0,0,1
+cut or extended,local,32,state,hold,300,0,0,1
+cut or extended,local,32,raw,hold,300,0,0,1
+cut or extended,local,32,none,hold,300,0,0,1
+cut or extended,local,32,contains,hold,300,0,0,1
+cut or extended,local,32,summary,hold,300,0,0,1
+wrong key,local,32,log,hold,100,0,0,1
+wrong key,local,32,state,hold,100,0,0,1
+wrong key,local,32,raw,hold,100,0,0,1
+wrong key,local,32,none,hold,100,0,0,1
+wrong key,local,32,contains,hold,100,0,0,1
+wrong key,local,32,summary,hold,100,0,0,1
+payload of another session,local,32,log,hold,100,0,0,1
+payload of another session,local,32,state,hold,100,0,0,1
+payload of another session,local,32,raw,hold,100,0,0,1
+payload of another session,local,32,none,hold,100,0,0,1
+payload of another session,local,32,contains,hold,100,0,0,1
+payload of another session,local,32,summary,hold,100,0,0,1
+method byte changed,local,32,log,hold,700,0,0,1
+method byte changed,local,32,state,hold,700,0,0,1
+method byte changed,local,32,raw,hold,700,0,0,1
+method byte changed,local,32,none,hold,700,0,0,1
+method byte changed,local,32,contains,hold,700,0,0,1
+method byte changed,local,32,summary,hold,700,0,0,1
+"other policy version, signed",local,32,log,hold,100,0,0,1
+"other policy version, signed",local,32,state,hold,100,0,0,1
+"other policy version, signed",local,32,raw,hold,100,0,0,1
+"other policy version, signed",local,32,none,hold,100,0,0,1
+"other policy version, signed",local,32,contains,hold,100,0,0,1
+"other policy version, signed",local,32,summary,hold,100,0,0,1
+"other snapshot version, signed",local,32,log,hold,100,0,0,1
+"other snapshot version, signed",local,32,state,hold,100,0,0,1
+"other snapshot version, signed",local,32,raw,hold,100,0,0,1
+"other snapshot version, signed",local,32,none,hold,100,0,0,1
+"other snapshot version, signed",local,32,contains,hold,100,0,0,1
+"other snapshot version, signed",local,32,summary,hold,100,0,0,1
+"other gap length, signed",local,32,log,hold,100,0,0,1
+"other gap length, signed",local,32,state,hold,100,0,0,1
+"other gap length, signed",local,32,raw,hold,100,0,0,1
+"other gap length, signed",local,32,none,hold,100,0,0,1
+"other gap length, signed",local,32,contains,hold,100,0,0,1
+"other gap length, signed",local,32,summary,hold,100,0,0,1
+"unknown session, signed",local,32,log,hold,100,0,0,1
+"unknown session, signed",local,32,state,hold,100,0,0,1
+"unknown session, signed",local,32,raw,hold,100,0,0,1
+"unknown session, signed",local,32,none,hold,100,0,0,1
+"unknown session, signed",local,32,contains,hold,100,0,0,1
+"unknown session, signed",local,32,summary,hold,100,0,0,1
+old session after rotation,local,32,log,hold,400,0,0,1
+old session after rotation,local,32,state,hold,400,0,0,1
+old session after rotation,local,32,raw,hold,400,0,0,1
+old session after rotation,local,32,none,hold,400,0,0,1
+old session after rotation,local,32,contains,hold,400,0,0,1
+old session after rotation,local,32,summary,hold,400,0,0,1
+"old session, owner not told yet",local,32,log,limit,200,200,0,1
+"old session, owner not told yet",local,32,state,limit,200,200,0,1
+"old session, owner not told yet",local,32,raw,limit,200,200,0,1
+"old session, owner not told yet",local,32,none,limit,200,200,0,1
+"old session, owner not told yet",local,32,contains,limit,200,200,0,1
+"old session, owner not told yet",local,32,summary,limit,200,200,0,1
+new session after rotation,local,32,log,accept,100,100,0,1
+new session after rotation,local,32,state,accept,100,100,0,1
+new session after rotation,local,32,raw,accept,100,100,0,1
+new session after rotation,local,32,none,accept,100,100,0,1
+new session after rotation,local,32,contains,accept,100,100,0,1
+new session after rotation,local,32,summary,accept,100,100,0,1
+forged revocation,local,32,log,hold,100,0,0,1
+forged revocation,local,32,state,hold,100,0,0,1
+forged revocation,local,32,raw,hold,100,0,0,1
+forged revocation,local,32,none,hold,100,0,0,1
+forged revocation,local,32,contains,hold,100,0,0,1
+forged revocation,local,32,summary,hold,100,0,0,1
+"replay, admission record lost",local,32,log,hold,100,0,0,1
+"replay, admission record lost",local,32,state,hold,100,0,0,1
+"replay, admission record lost",local,32,raw,hold,100,0,0,1
+"replay, admission record lost",local,32,none,hold,100,0,0,1
+"replay, admission record lost",local,32,contains,hold,100,0,0,1
+"replay, admission record lost",local,32,summary,hold,100,0,0,1
+log and state records lost,local,32,log,hold,100,0,0,1
+log and state records lost,local,32,state,hold,100,0,0,1
+log and state records lost,local,32,raw,accept,100,100,0,1
+log and state records lost,local,32,none,safe,100,0,0,1
+log and state records lost,local,32,contains,safe,100,66,0,1
+log and state records lost,local,32,summary,accept,100,100,0,1
+log and state records corrupt,local,32,log,hold,100,0,0,1
+log and state records corrupt,local,32,state,hold,100,0,0,1
+log and state records corrupt,local,32,raw,accept,100,100,0,1
+log and state records corrupt,local,32,none,safe,100,0,0,1
+log and state records corrupt,local,32,contains,safe,100,73,0,1
+log and state records corrupt,local,32,summary,accept,100,100,0,1
+"replay, record lost and ID reused",local,32,log,hold,100,0,0,1
+"replay, record lost and ID reused",local,32,state,hold,100,0,0,1
+"replay, record lost and ID reused",local,32,raw,hold,100,0,0,1
+"replay, record lost and ID reused",local,32,none,hold,100,0,0,1
+"replay, record lost and ID reused",local,32,contains,hold,100,0,0,1
+"replay, record lost and ID reused",local,32,summary,hold,100,0,0,1
+"replay, owner restarted",local,32,log,hold,100,0,0,1
+"new request, owner restarted",local,32,log,hold,100,0,0,1
+"replay, owner restarted",local,32,state,hold,100,0,0,1
+"new request, owner restarted",local,32,state,hold,100,0,0,1
+"replay, owner restarted",local,32,raw,hold,100,0,0,1
+"new request, owner restarted",local,32,raw,hold,100,0,0,1
+"replay, owner restarted",local,32,none,hold,100,0,0,1
+"new request, owner restarted",local,32,none,hold,100,0,0,1
+"replay, owner restarted",local,32,contains,hold,100,0,0,1
+"new request, owner restarted",local,32,contains,hold,100,0,0,1
+"replay, owner restarted",local,32,summary,hold,100,0,0,1
+"new request, owner restarted",local,32,summary,hold,100,0,0,1
+"new request, Redis down",local,32,log,hold,100,0,0,1
+"replay, Redis down",local,32,log,hold,100,0,0,1
+"new request, Redis down",local,32,state,hold,100,0,0,1
+"replay, Redis down",local,32,state,hold,100,0,0,1
+"new request, Redis down",local,32,raw,accept,100,100,0,1
+"replay, Redis down",local,32,raw,hold,100,0,0,1
+"new request, Redis down",local,32,none,safe,100,0,0,1
+"replay, Redis down",local,32,none,hold,100,0,0,1
+"new request, Redis down",local,32,contains,safe,100,0,0,1
+"replay, Redis down",local,32,contains,hold,100,0,0,1
+"new request, Redis down",local,32,summary,accept,100,100,0,1
+"replay, Redis down",local,32,summary,hold,100,0,0,1
