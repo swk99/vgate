@@ -34,12 +34,32 @@ def _hold():
     return out
 HOLD=_hold()
 
-def decide_point(c,q,gap,ref):
-    """One S after `gap`; q is the state before the gap."""
-    d=len(gap)
+def _powers():
+    """POW[x][k][i]: class i after folding k more x. Constant from k=CAP on, checked here."""
+    out=[]
+    for x in range(4):
+        rows=[list(range(len(PRE)))]
+        for _ in range(CAP+1):
+            rows.append([PRE[i][x] for i in rows[-1]])
+        if rows[CAP]!=rows[CAP+1]:
+            raise AssertionError('CAP too small')
+        out.append(rows[:-1])
+    return out
+POW=_powers()
+
+def decide_point(c,q,seq,a,b,first,count,ref):
+    """One S at b; seq[a:b] is missing and q is the state before it.
+
+    first[i] is the start of the run of equal symbols holding i, and count[x][i] the
+    number of x before i, so long gaps cost one step per run.
+    """
+    d=b-a
     i=0
-    for x in reversed(gap):
-        i=PRE[i][x]
+    e=b
+    while e>a:
+        f=max(a,first[e-1])
+        i=POW[seq[f]][min(e-f,CAP)][i]
+        e=f
     stale=MASKS[0]>>q&1
     k=min(d,CAP)
     c['n']+=1
@@ -47,13 +67,13 @@ def decide_point(c,q,gap,ref):
     c['stale_false_allow']+=ref and not stale
     c['stale_false_block']+=stale and not ref
     c['hold_none']+=HOLD[None][q][k]
-    c['hold_one_bit']+=HOLD[int(A in gap)][q][k]
+    c['hold_one_bit']+=HOLD[int(count[A][b]>count[A][a])][q][k]
     c['summary_mismatch']+=(MASKS[i]>>q&1)!=ref
     c['raw_bytes']+=(d+3)//4
     c['raw_over_1_byte']+=d>4
     c['gap_events']+=d
-    for x in gap:
-        c['gap_'+ABC[x]]+=1
+    for x in range(4):
+        c['gap_'+ABC[x]]+=count[x][b]-count[x][a]
     return i
 
 def replay(seq,ts,out):
@@ -74,39 +94,49 @@ def replay(seq,ts,out):
     g['blocked_with_S']+=blocked and has_s
     if blocked and states[states.index(BLOCK)-1] is not None:
         g['blocked_first_by_'+ABC[seq[states.index(BLOCK)-1]]]+=1
+    if not has_s:
+        return
+    at=seq.index(S)
+    first=[]
+    count=[[0] for _ in range(4)]
+    for i,x in enumerate(seq):
+        first.append(first[-1] if i and seq[i-1]==x else i)
+        for y in range(4):
+            count[y].append(count[y][-1]+(x==y))
     lo=[0]*len(LAGS)
     live=True
     for i,x in enumerate(seq):
         if x!=S:
             continue
         ref=int(states[i+1]==BLOCK)
-        for scope in (('live','all') if live else ('all',)):
+        scopes=('first','live','all') if i==at else ('live','all') if live else ('all',)
+        for scope in scopes:
             out['points'][scope]+=1
             out['points'][scope+'_blocked']+=ref
         for d in GAPS:
             if i>=d:
-                for scope in (('live','all') if live else ('all',)):
-                    j=decide_point(out[scope,'d',d],states[i-d],seq[i-d:i],ref)
-                    if scope=='live':
-                        out['classes','d',d][j]+=1
+                for scope in scopes:
+                    j=decide_point(out[scope,'d',d],states[i-d],seq,i-d,i,first,count,ref)
+                    if scope in ('first','live'):
+                        out['classes_'+scope,'d',d][j]+=1
         for k,lag in enumerate(LAGS):
             while lo[k]<i and ts[lo[k]]<ts[i]-lag:
                 lo[k]+=1
             a=lo[k]
-            for scope in (('live','all') if live else ('all',)):
+            for scope in scopes:
                 c=out[scope,'lag',lag]
                 if a==i:                       # nothing is missing
                     c['empty']+=1
                     continue
-                j=decide_point(c,states[a],seq[a:i],ref)
-                if scope=='live':
-                    out['classes','lag',lag][j]+=1
-                    out['gaplen',lag][min(i-a,1000)]+=1
+                j=decide_point(c,states[a],seq,a,i,first,count,ref)
+                if scope in ('first','live'):
+                    out['classes_'+scope,'lag',lag][j]+=1
+                    out['gaplen_'+scope,lag][min(i-a,1000)]+=1
         if ref:
             live=False
 
 def fresh():
-    keys=['session','length','points']+[(s,k,v) for s in ('live','all','classes') for k,vs in (('d',GAPS),('lag',LAGS)) for v in vs]+[('gaplen',v) for v in LAGS]
+    keys=['session','length','points']+[(s,k,v) for s in ('first','live','all','classes_first','classes_live') for k,vs in (('d',GAPS),('lag',LAGS)) for v in vs]+[(s,v) for s in ('gaplen_first','gaplen_live') for v in LAGS]
     return {v:{k:Counter() for k in keys} for v in ('published','idle30')}
 
 def feed(events,out):
@@ -229,17 +259,17 @@ def report(name,total,out):
     for v,t in total.items():
         g=t['session']
         sess.append(dict(dataset=name,variant=v,**{k:g[k] for k in ('sessions','events','ev_N','ev_R','ev_A','ev_S','with_S','blocked','blocked_with_S','blocked_first_by_N','blocked_first_by_R','blocked_first_by_A','blocked_first_by_S')},
-            length_p50=quant(t['length'],.5),length_p90=quant(t['length'],.9),length_p99=quant(t['length'],.99),length_max=max(t['length']),**{k:t['points'][k] for k in ('live','live_blocked','all','all_blocked')}))
-        for scope in ('live','all'):
+            length_p50=quant(t['length'],.5),length_p90=quant(t['length'],.9),length_p99=quant(t['length'],.99),length_max=max(t['length']),**{k:t['points'][k] for k in ('first','first_blocked','live','live_blocked','all','all_blocked')}))
+        for scope in ('first','live','all'):
             for kind,vals in (('d',GAPS),('lag',LAGS)):
                 for x in vals:
                     c=t[scope,kind,x]
                     r=dict(dataset=name,variant=v,scope=scope,kind=kind,value=x)
                     r.update({k:c[k] for k in ('n','empty','ref_block','stale_false_allow','stale_false_block','hold_none','hold_one_bit','summary_mismatch','raw_bytes','raw_over_1_byte','gap_events','gap_N','gap_R','gap_A','gap_S')})
-                    cl=t['classes',kind,x] if scope=='live' else Counter()
+                    cl=t['classes_'+scope,kind,x] if scope!='all' else Counter()
                     r['classes_seen']=len(cl) or None
                     r['class_entropy_bits']=entropy(cl)
-                    gl=t['gaplen',x] if scope=='live' and kind=='lag' else Counter()
+                    gl=t['gaplen_'+scope,x] if scope!='all' and kind=='lag' else Counter()
                     for q in (.5,.9,.99):
                         r[f'gap_p{int(q*100)}']=quant(gl,q)
                     r['gap_max']=max(gl,default=None)
@@ -270,7 +300,7 @@ def main():
         for f in pending:
             merge(total,f.result())
     report(a.name or a.dataset,total,a.out)
-    bad=sum(t[k]['summary_mismatch'] for t in total.values() for k in t if k[0] in ('live','all'))
+    bad=sum(t[k]['summary_mismatch'] for t in total.values() for k in t if k[0] in ('first','live','all'))
     print('summary mismatches',bad)
     if bad:
         raise SystemExit(1)

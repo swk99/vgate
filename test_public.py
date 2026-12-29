@@ -36,7 +36,7 @@ class Public(unittest.TestCase):
         self.assertEqual(t['session']['blocked'],blocked)
         self.assertEqual(t['live','d',2]['n'],points)
         self.assertEqual(t['live','d',2]['stale_false_allow'],allow)
-        self.assertEqual(sum(t[k]['summary_mismatch'] for k in t if k[0] in ('live','all')),0)
+        self.assertEqual(sum(t[k]['summary_mismatch'] for k in t if k[0] in ('first','live','all')),0)
 
     def test_requests_and_idle_split(self):
         out=fresh()
