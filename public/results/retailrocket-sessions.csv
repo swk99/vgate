@@ -1,0 +1,3 @@
+dataset,variant,sessions,events,ev_N,ev_R,ev_A,ev_S,with_S,blocked,blocked_with_S,blocked_first_by_N,blocked_first_by_R,blocked_first_by_A,blocked_first_by_S,length_p50,length_p90,length_p99,length_max,first,first_blocked,live,live_blocked,all,all_blocked
+retailrocket,published,1407580,2750348,0,2663700,68966,17682,11719,20092,9868,0,11002,677,8413,1,3,13,7700,11719,9713,11885,9821,17682,15618
+retailrocket,idle30,1761672,2750348,0,2663700,68966,17682,14294,16539,10579,0,6331,542,9666,1,2,9,417,14294,10450,14483,10567,17682,13766
