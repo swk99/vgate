@@ -71,6 +71,8 @@ python security.py --store 127.0.0.1:6379
 
 ## Reproduction and scope
 
+The data behind the paper is in [evidence/final](evidence/final/README.md).
+
 The original v1 [evidence](evidence/loopback.csv) records a short loopback smoke run with Python 3.12.16 and aiohttp 3.14.5 using `python experiment.py --n 128 --rate 100 --seconds .4 --out runs/proof.csv`. It validates plumbing, not production latency. The committed Docker and GKE configurations require independent deployment validation.
 
 The earlier [study](STUDY.md), results.json, bench.py and [1-bit ablation](ablation/README.md) use different protocols. Run `python compare.py` to regenerate the ablation CSV. The local single-principal toy HTTP demo is server.py. Use `python trace.py sample.csv` to exercise the route mapping. No private traffic, Bitcoin records or cloud credentials are included.
