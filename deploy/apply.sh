@@ -10,10 +10,13 @@ if grep -q '^REPLAY=' "$CONFIG" && ! grep -Eq '^REPLAY=(redis|local)$' "$CONFIG"
   echo 'Invalid REPLAY backend' >&2
   exit 1
 fi
+# CHECKER and CPU_REQUEST let several checker sets share one cluster.
+CHECKER=${CHECKER:-vgate}
+[[ "$CHECKER" =~ ^[a-z][a-z0-9-]*$ ]]
 k=(kubectl --context "$CONTEXT")
 "${k[@]}" create namespace vgate-lab --dry-run=client -o yaml | "${k[@]}" apply -f -
-"${k[@]}" -n vgate-lab create secret generic vgate-config --from-env-file="$CONFIG" --dry-run=client -o yaml | "${k[@]}" apply -f -
-selector=vgate
+"${k[@]}" -n vgate-lab create secret generic "$CHECKER-config" --from-env-file="$CONFIG" --dry-run=client -o yaml | "${k[@]}" apply -f -
+selector=$CHECKER
 if grep -qx 'REPLAY=local' "$CONFIG"; then
   selector=disabled-local-use-direct-pod-ips
 fi
@@ -22,9 +25,10 @@ if [[ -n "${DIRECT_ONLY:-}" ]]; then
   # The driver reaches pods directly, so skip the billed load balancer.
   manifest=${manifest%%$'\n---\n'*}
 fi
-sed -e "s|selector: {app: vgate}|selector: {app: $selector}|" -e "s|VGATE_IMAGE|$IMAGE|g" -e "s|LOAD_IP|$LOAD_IP|g" <<<"$manifest" | "${k[@]}" apply -f -
-"${k[@]}" -n vgate-lab rollout restart deployment/vgate
-"${k[@]}" -n vgate-lab rollout status deployment/vgate --timeout=5m
+sed -e "s|selector: {app: vgate}|selector: {app: $selector}|" -e "s|app: vgate}|app: $CHECKER}|" \
+  -e "s|name: vgate$|name: $CHECKER|" -e "s|name: vgate-config|name: $CHECKER-config|" -e "s|cpu: 500m|cpu: ${CPU_REQUEST:-500m}|" -e "s|VGATE_IMAGE|$IMAGE|g" -e "s|LOAD_IP|$LOAD_IP|g" <<<"$manifest" | "${k[@]}" apply -f -
+"${k[@]}" -n vgate-lab rollout restart "deployment/$CHECKER"
+"${k[@]}" -n vgate-lab rollout status "deployment/$CHECKER" --timeout=5m
 if [[ -z "${DIRECT_ONLY:-}" ]]; then
-  "${k[@]}" -n vgate-lab get svc vgate
+  "${k[@]}" -n vgate-lab get svc "$CHECKER"
 fi

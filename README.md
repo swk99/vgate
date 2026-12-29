@@ -53,9 +53,21 @@ At lengths 0 through 8 the distinct counts are 1, 3, 10, 18, 30, 40, 50, 61, 67.
 - Protocol v2 ignores X-Expected. Only the benchmark setup provisions the checkpoint. The edge signs policy ID, session, version, uint64 sequence, gap length, method and payload. The fixed S is implicit in the protocol. Each lab session ID names one immutable snapshot. Never reissue an ID or restore stale admission data with a live signing key. No real HTTP request body is authenticated by this simulator.
 - Use [the admission guide](ADMISSION.md) for replay costs, restart behavior and integration tests. The response format changed in v2. The server and driver must use the same revision.
 - A valid ambiguous certificate triggers one batched read. hold is the fraction needing that fallback among completed decisions. log/state always read so their hold is zero. store_rpc counts recovery GETs. admission_rpc counts guard calls. total_rpc sums both. Store failure or invalid input is a separate terminal HOLD counted in errors. No requests reach a real origin.
-- Arrival times follow a fixed schedule. p50/p95/p99 in ms start at the planned arrival and include driver queueing, encoding, HTTP, injected delay and any GET. start_lag_p99_ms diagnoses driver saturation. edge_us includes encoding and signing. resp_bytes counts recovery RESP request and reply, admission_bytes counts guard RESP traffic, http_body_bytes counts both HTTP bodies. Neither includes transport headers, HTTP headers, setup or replication. Capture interface counters separately for wire cost.
+- Arrival times follow a fixed schedule. p50/p95/p99 in ms start at the planned arrival and include driver queueing, encoding, HTTP, injected delay and any GET. start_lag_p99_ms diagnoses driver saturation. sent_p50/p95/p99 in ms start when the request was actually begun, so they leave the driver's own lateness out. store_rtt_ms is the median time of one GET from the driver to the store, measured before the trials. checker_cpus and redis_cpus are average CPU cores in use during the measurement, summed over checkers, with --cpu. edge_us includes encoding and signing. resp_bytes counts recovery RESP request and reply, admission_bytes counts guard RESP traffic, http_body_bytes counts both HTTP bodies. Neither includes transport headers, HTTP headers, setup or replication. Capture interface counters separately for wire cost.
 - CSV files are created exclusively. Failed, dropped and incorrect requests trigger nonzero exit after recording all rows. Quantiles cover completions only. Reject overloaded runs as latency evidence. Check client CPU and scheduled start lag. Reused HTTP connections can pin traffic to a subset of pods, so verify per-pod request distribution.
 - Synthetic traces use bench.sessions and left-pad short prefixes with N to fix d. --dist browse draws 10+d i.i.d. events with probabilities .70/.20/.07/.03 then appends S. Previous blocks are sticky. Mode order is shuffled within each block. Random identifiers isolate snapshots. Workload and order depend on --seed. Fixed delays are sleeps per guard call and recovery GET, not network emulation.
+- Waits for arrival times and injected delays finish by polling, because event loop timers round up to a whole millisecond. Results made before this change contain up to about 2 ms of driver lateness that differs between methods.
+
+## Attack and failure tests
+
+[security.py](security.py) sends attacks and failures to three checker processes over HTTP, with a real Redis server. It covers both admission modes, WINDOW 1 and 32 and every method: replay in order, at once and to another checker, changed or cut packets, a wrong key, payload and method swaps, wrong policy, version or gap length, rotated sessions, forged revocation, lost or corrupt records, Redis down and a restarted owner.
+
+```sh
+docker run --rm -p 127.0.0.1:6379:6379 redis:7.4-alpine
+python security.py --store 127.0.0.1:6379
+```
+
+[The recorded run](evidence/security.csv) made 261,400 requests with no unexpected result and no wrong decision. Known limits: if a Redis admission record is lost and the same ID is registered again, shared admission accepts an old packet (1,400 of 1,400). With WINDOW=1 a valid packet that arrives after a later one is refused. These tests check the protocol in this lab, not attacks on a real web application.
 
 ## Reproduction and scope
 
