@@ -3,7 +3,7 @@
 python public/replay_public.py otto FILE.jsonl... --out public/results
 The mapping and the metrics are fixed in public/PROTOCOL.md.
 """
-import argparse, bz2, csv, gzip, io, json, os, sys, zipfile
+import argparse, csv, gzip, json, os, sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from math import log2
@@ -170,7 +170,45 @@ def events_chunk(chunk):
         feed(ev,out)
     return out
 
-LOADERS={'otto':(otto_read,otto_chunk),'retailrocket':(rocket_read,events_chunk)}
+# AWS API calls on the public flaws.cloud account. Symbols by action name only.
+IDENTITY={'AssumeRole','AssumeRoleWithSAML','AssumeRoleWithWebIdentity','GetSessionToken',
+          'GetFederationToken','ConsoleLogin','SwitchRole'}
+SECRET_READS={'GetObject','GetSecretValue','GetParameter','GetParameters','GetParametersByPath',
+              'GetPasswordData','Decrypt'}
+READS=('List','Describe','Get','Head','Lookup','Search','BatchGet','Simulate','Generate')
+def aws_symbol(name):
+    if name in IDENTITY:
+        return A
+    if name=='GetCallerIdentity':
+        return N
+    if name not in SECRET_READS and name.startswith(READS):
+        return R
+    return S
+
+def flaws_read(path):
+    """path: folder with the unpacked *.json.gz files. One chunk per group of callers."""
+    callers={}
+    files=sorted(Path(path).rglob('*.json.gz'))
+    with ProcessPoolExecutor() as pool:
+        for rows in pool.map(flaws_file,files):
+            for ip,*e in rows:
+                callers.setdefault(ip,[]).append(e)
+    chunk=[]
+    for u in callers.values():
+        u.sort(key=lambda e:e[0])      # one-second resolution, file order breaks ties
+        chunk.append([(x,t,None) for t,x in u])
+    yield chunk
+
+def flaws_file(path):
+    from datetime import datetime
+    with gzip.open(path) as f:
+        return [(e['sourceIPAddress'],datetime.fromisoformat(e['eventTime']).timestamp(),
+                 aws_symbol(e['eventName'])) for e in json.load(f)['Records']
+                if e['userIdentity'].get('type')!='AWSService'
+                and not e['sourceIPAddress'].endswith('.amazonaws.com')]
+
+LOADERS={'otto':(otto_read,otto_chunk),'retailrocket':(rocket_read,events_chunk),
+         'flaws':(flaws_read,events_chunk)}
 
 def entropy(c):
     n=sum(c.values())
