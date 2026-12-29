@@ -17,7 +17,14 @@ selector=vgate
 if grep -qx 'REPLAY=local' "$CONFIG"; then
   selector=disabled-local-use-direct-pod-ips
 fi
-sed -e "s|selector: {app: vgate}|selector: {app: $selector}|" -e "s|VGATE_IMAGE|$IMAGE|g" -e "s|LOAD_IP|$LOAD_IP|g" gke.yaml | "${k[@]}" apply -f -
+manifest=$(cat gke.yaml)
+if [[ -n "${DIRECT_ONLY:-}" ]]; then
+  # The driver reaches pods directly, so skip the billed load balancer.
+  manifest=${manifest%%$'\n---\n'*}
+fi
+sed -e "s|selector: {app: vgate}|selector: {app: $selector}|" -e "s|VGATE_IMAGE|$IMAGE|g" -e "s|LOAD_IP|$LOAD_IP|g" <<<"$manifest" | "${k[@]}" apply -f -
 "${k[@]}" -n vgate-lab rollout restart deployment/vgate
 "${k[@]}" -n vgate-lab rollout status deployment/vgate --timeout=5m
-"${k[@]}" -n vgate-lab get svc vgate
+if [[ -z "${DIRECT_ONLY:-}" ]]; then
+  "${k[@]}" -n vgate-lab get svc vgate
+fi
