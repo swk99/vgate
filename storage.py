@@ -1,5 +1,20 @@
 """Pooled RESP2 SET/GET client and a loopback-only test double."""
-import asyncio, hashlib, os
+import asyncio, hashlib, os, time
+
+async def until(target):
+    """Wait for a time.perf_counter() value without event loop rounding.
+
+    Event loop timers round up to a whole millisecond, which adds more delay
+    to some methods than others. Sleep short, then poll. Each poll still
+    handles messages that have arrived.
+    """
+    await asyncio.sleep(max(0,target-time.perf_counter()-.002))
+    while time.perf_counter()<target:
+        await asyncio.sleep(0)
+
+async def injected(ms):
+    """Added delay for one Redis round trip."""
+    await until(time.perf_counter()+ms/1000)
 
 class NoScript(ValueError):
     """Redis has not cached this script (new server, restart or SCRIPT FLUSH)."""
@@ -54,14 +69,14 @@ class Store:
         rest=(str(len(keys)).encode(),*keys,*args)
         digest=hashlib.sha1(body).hexdigest().encode()
         if delay:
-            await asyncio.sleep(delay/1000)
+            await injected(delay)
         try:
             return (*await self.execute(b'EVALSHA',digest,*rest),1)
         except NoScript as e:
             missed=len(command(b'EVALSHA',digest,*rest))+len(str(e))
         # EVAL also caches the script, so only the first calls pay twice.
         if delay:
-            await asyncio.sleep(delay/1000)
+            await injected(delay)
         value,size=await self.execute(b'EVAL',body,*rest)
         return value,size+missed,2
 

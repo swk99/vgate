@@ -1,8 +1,8 @@
 """Internal replay only. Server-side admission precedes all decision paths."""
-import asyncio, os, hmac, struct
+import asyncio, os, hmac, struct, time
 from functools import lru_cache
 from aiohttp import web
-from storage import Store
+from storage import Store, injected
 from replay import Admission, CLAIM
 from summary import DFA, BLOCK, MASKS, encode, classify, state
 from gate import ABC
@@ -107,7 +107,7 @@ async def evaluate(packet,admission,delay):
     if vote is None:
         hold=mode in ('none','contains')
         if delay:
-            await asyncio.sleep(delay/1000)
+            await injected(delay)
         value,size=await admission.store.get(key(sid,v,b's' if mode=='state' else b'g'))
         rpc=1
         if mode=='state':
@@ -149,12 +149,16 @@ def app(addr,backend="redis",timeout_ms=1000,window=1):
             pass
     async def ready(request):
         return web.Response(text='ready')
+    async def cpu(request):
+        # CPU seconds used so far, read by the driver around each measurement.
+        return web.Response(text=repr(time.process_time()))
     async def cleanup(app):
         store.close()
     a=web.Application(client_max_size=512)
     a.router.add_post('/check',check)
     a.router.add_post('/revoke',forget)
     a.router.add_get('/health',ready)
+    a.router.add_post('/cpu',cpu)
     a.on_startup.append(preload)
     a.on_cleanup.append(cleanup)
     return a

@@ -5,9 +5,10 @@ from secrets import randbits
 import aiohttp
 from aiohttp import web
 from service import MODES, app, make, key, state, HEADER, RESULT, revocation
+from client import RawClient
 from replay import provision, rotate
 from itertools import count as counter
-from storage import Store, fixture
+from storage import Store, fixture, until
 from bench import sessions
 from gate import run, TAU
 
@@ -37,6 +38,26 @@ async def prepare(store,rows,window=1):
 def pct(values,p):
     return sorted(values)[math.ceil(p*len(values))-1] if values else None
 
+async def store_rtt(store,n=50):
+    """Median time in ms of one GET from the driver to the store."""
+    times=[]
+    await store.put(b'vgate:rtt',b'x')
+    for _ in range(n):
+        t=time.perf_counter()
+        await store.get(b'vgate:rtt')
+        times.append((time.perf_counter()-t)*1000)
+    return pct(times,.5)
+
+async def cpu_seconds(client,url,store):
+    """CPU seconds used so far by all checkers together and by Redis."""
+    async def checker(u):
+        async with client.post(u.rstrip('/')+'/cpu',data=b'') as r:
+            return float(await r.read()) if r.status==200 else math.nan
+    used=sum(await asyncio.gather(*(checker(u) for u in url.split(','))))
+    info,_=await store.execute(b'INFO',b'cpu')
+    fields=dict(x.split(':',1) for x in info.decode().split('\r\n') if ':' in x)
+    return used,float(fields['used_cpu_user'])+float(fields['used_cpu_sys'])
+
 async def trial(client,url,rows,mode,delay,rate,seqs,backend,duration,limit):
     now=time.perf_counter
     samples=[]
@@ -60,11 +81,11 @@ async def trial(client,url,rows,mode,delay,rate,seqs,backend,duration,limit):
                     raise RuntimeError('wrong replay backend')
                 samples.append(((now()-target)*1000,(t-target)*1000,edge,hold,rpc,
                                 size,len(packet)+len(data),int(vote!=ref),guard,guard_size))
-        except (aiohttp.ClientError,TimeoutError,struct.error):
+        except (aiohttp.ClientError,OSError,TimeoutError,struct.error):
             return
     for i in range(n):
         target=start+i/rate
-        await asyncio.sleep(max(0,target-now()))
+        await until(target)
         if len(pending)>=limit:
             dropped+=1
             continue
@@ -76,11 +97,13 @@ async def trial(client,url,rows,mode,delay,rate,seqs,backend,duration,limit):
     elapsed=max(duration,now()-start)
     count=len(samples)
     lat,late,edge,hold,rpc,size,body,wrong,guard,guard_size=zip(*samples) if count else ((),)*10
+    sent=[a-b for a,b in zip(lat,late)]
     mean=lambda a: sum(a)/count if count else None
     return dict(mode=mode,delay_ms=delay,rate=rate,offered=n,completed=count,
                 dropped=dropped,errors=n-count-dropped,achieved_rps=count/elapsed,
                 p50_ms=pct(lat,.5),p95_ms=pct(lat,.95),p99_ms=pct(lat,.99),
-                start_lag_p99_ms=pct(late,.99),edge_us=mean(edge),hold=mean(hold),
+                start_lag_p99_ms=pct(late,.99),
+                sent_p50_ms=pct(sent,.5),sent_p95_ms=pct(sent,.95),sent_p99_ms=pct(sent,.99),edge_us=mean(edge),hold=mean(hold),
                 store_rpc=mean(rpc),resp_bytes=mean(size),http_body_bytes=mean(body),
                 replay=backend,admission_rpc=mean(guard),admission_bytes=mean(guard_size),
                 total_rpc=mean([a+b for a,b in zip(guard,rpc)]),mismatches=sum(wrong))
@@ -138,9 +161,14 @@ async def run_all(args,url,store):
     rng=random.Random(args.seed)
     writer=None
     bad=0
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10),
-             connector=aiohttp.TCPConnector(limit=args.limit)) as client:
+    if args.client=='raw':
+        session=RawClient()
+    else:
+        session=aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10),
+            connector=aiohttp.TCPConnector(limit=args.limit))
+    async with session as client:
         await faults(client,url,store,args.replay,args.window)
+        rtt=await store_rtt(store)
         with out.open('x',newline='') as f:
             for d in args.gaps:
                 rows=list(workload(args.n,args.seed,d,args.dist))
@@ -157,10 +185,18 @@ async def run_all(args,url,store):
                                 config=(client,url,rows,mode,delay,rate,seqs,args.replay)
                                 if args.warm:
                                     await trial(*config,args.warm,args.limit)
+                                began=time.perf_counter()
+                                before=await cpu_seconds(client,url,store) if args.cpu else None
                                 r=await trial(*config,args.seconds,args.limit)
+                                cores=[None,None]
+                                if before:
+                                    after=await cpu_seconds(client,url,store)
+                                    took=time.perf_counter()-began
+                                    cores=[(b-a)/took for a,b in zip(before,after)]
                                 r.update(d=d,repeat=rep,site=args.site,seed=args.seed,
                                          dist=args.dist,seconds=args.seconds,warm=args.warm,
-                                         replicas=args.replicas,n=args.n,window=args.window,targets=len(url.split(",")))
+                                         replicas=args.replicas,n=args.n,window=args.window,targets=len(url.split(",")),
+                                         store_rtt_ms=rtt,checker_cpus=cores[0],redis_cpus=cores[1],client=args.client)
                                 if writer is None:
                                     writer=csv.DictWriter(f,fieldnames=r)
                                     writer.writeheader()
@@ -219,6 +255,8 @@ if __name__=='__main__':
     p.add_argument('--out',default='runs/local.csv')
     p.add_argument('--replay',choices=['redis','local'],default=os.getenv('REPLAY','redis'))
     p.add_argument('--timeout-ms',type=int,default=1000,help='embedded service deadline')
+    p.add_argument('--client',choices=['aiohttp','raw'],default='aiohttp',help='raw costs less CPU, for load sweeps')
+    p.add_argument('--cpu',action='store_true',help='record CPU use of checkers and Redis')
     p.add_argument('--window',type=int,choices=(1,32),default=int(os.getenv('WINDOW','1')))
     a=p.parse_args()
     if a.url and len(os.getenv('VGATE_KEY',''))<32:

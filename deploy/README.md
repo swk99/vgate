@@ -2,24 +2,39 @@
 
 These commands incur charges. Run manually in a dedicated test project. Use an isolated VPC with private addressing, controlled egress, GKE-compatible subnet ranges, an existing Artifact Registry repository and node pull permission. Keep secrets outside Git. No public endpoint is needed.
 
-## Quick same-zone lab
+## Scripted lab
 
-[gcp.sh](gcp.sh) creates, runs and deletes everything for one small functional run. Use a project that has billing enabled and nothing important in it. In [Cloud Shell](https://shell.cloud.google.com):
+[gcp.sh](gcp.sh) creates, runs and deletes everything in one zone. Use a project that has billing enabled and nothing important in it. In [Cloud Shell](https://shell.cloud.google.com):
 
 ```sh
 git clone https://github.com/swk99/vgate.git && cd vgate
 gcloud config set project PROJECT_ID
-bash deploy/gcp.sh check
-bash deploy/gcp.sh up
-bash deploy/gcp.sh run
-bash deploy/gcp.sh down
+ZONE=europe-west1-b bash deploy/gcp.sh all && bash deploy/gcp.sh down PROJECT_ID
 ```
 
-- `check` needs the Compute Engine API and creates nothing. `up` enables the APIs, checks quota again, then creates a dedicated VPC, three GKE nodes, a Redis VM, a driver VM, a registry and a service account. Billing starts here. If it fails, run it again or run `down`.
-- `run` does the shared Redis run and then the local-owner run, using direct pod addresses for both. `run redis` or `run local` does one. Results go to `~/vgate-results`. `cloudshell download FILE` saves one to your computer.
-- `down` asks for the project ID, deletes everything named vgate-lab and lists what remains. Check that it ends with "Nothing named vgate-lab is left". `status` repeats that check.
-- The VMs have no external address. SSH goes through IAP. Redis accepts only the node and pod ranges, and pods accept the driver. No load balancer is created.
-- Override defaults with variables, for example `SECONDS_EACH=180 WARM=60 REPEAT=5 bash deploy/gcp.sh run`. The defaults check behavior and are too short for paper results.
+`all` creates the lab, runs the final measurements and downloads them. `down` then deletes the lab. If anything stops in between, use the same line again. It rejoins or continues the measurements, and does not repeat a campaign that is already downloaded.
+
+- Cloud Shell stops after 40 minutes without input. The measurements run on the driver VM and do not need it, but **the lab keeps costing money until `down` has run**.
+- `up` creates a dedicated VPC, three GKE nodes, a Redis VM, a driver VM, a registry and a service account. The zone is remembered until `down`. `check` compares vCPU, VM and address quotas and creates nothing. Free trial accounts cannot raise quotas.
+- `run quick` is a short check of behavior. `run final` is the campaign below. Both deploy one set of three checkers for each admission mode. Only one set receives requests at a time.
+- Results go to `~/vgate-results`: one CSV for each run, and a folder with its parts, log, schedule and machine settings. `cloudshell download FILE` saves one to your computer.
+- `down` saves results that are still on the driver, deletes everything named vgate-lab in every region and lists what remains. Check that it ends with "Nothing named vgate-lab is left". `status` repeats that check.
+- The VMs have no external address. SSH goes through IAP. Redis accepts only the node and pod ranges, and checkers accept the driver. No load balancer is created.
+
+### Final campaign
+
+728 measurements, about 4 hours. Seven methods with shared admission, six with local owners. WINDOW is 1.
+
+| Part | Conditions | Requests per second | Timed and warm-up seconds | Repeats | Checkers |
+|---|---|---:|---:|---:|---:|
+| latency | d = 2, 8, 32, 64 | 200 | 20 + 3 | 5 | 3 |
+| delay | d = 8, injected Redis delay 5, 10, 30 ms | 200 | 20 + 3 | 5 | 3 |
+| load | d = 8 | 1000, 2000, 3000, 4000, 5000, 6000, 8000 | 8 + 2 | 3 | 1 |
+
+- Repeats use seeds 42 to 46 and are spread over the whole run. The order of methods is shuffled and the first admission mode alternates.
+- The delay part waits in the checker before each Redis call. It is injected delay, not a measured network.
+- The load part sends to one checker, limited to one CPU, through a [lighter HTTP client](../client.py). Past the limit, requests beyond 512 in flight are dropped and counted. Read the driver lag column before using a rate as evidence.
+- A step is one part, repeat and admission mode. An interrupted step starts again. Finished steps are kept.
 
 The rest of this guide describes the manual setup and the larger experiments.
 

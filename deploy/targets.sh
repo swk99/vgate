@@ -2,7 +2,7 @@
 # Freeze the direct endpoint order for a single trial, never silently rehash.
 set -euo pipefail
 : "${CONTEXT:?select kubectl context explicitly}"
-kubectl --context "$CONTEXT" -n vgate-lab get pods -l app=vgate -o json | python3 -c '
+kubectl --context "$CONTEXT" -n vgate-lab get pods -l "app=${CHECKER:-vgate}" -o json | python3 -c '
 import ipaddress,json,sys
 pods=sorted(json.load(sys.stdin)["items"],key=lambda p:p["metadata"]["name"])
 if len(pods)!=3:
