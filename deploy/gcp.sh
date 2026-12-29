@@ -73,6 +73,33 @@ pull_base() {
   }
 }
 
+CRANE_URL=https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz
+CRANE_SHA256=0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
+DAEMON_PUSH=yes
+
+get_crane() {
+  [[ -x "$DIR/crane" ]] && return
+  curl -fsSL --retry 3 -o "$DIR/crane.tar.gz" "$CRANE_URL" &&
+    sha256sum -c --quiet <<<"$CRANE_SHA256  $DIR/crane.tar.gz" &&
+    tar -xzf "$DIR/crane.tar.gz" -C "$DIR" crane
+}
+
+push() {
+  # In Cloud Shell the Docker daemon can be refused by the registry while the
+  # shell itself connects, so fall back to uploading from this shell.
+  local archive rc=0
+  if [[ "$DAEMON_PUSH" == yes ]]; then
+    retry 3 docker push "$1" && return
+    echo 'Docker cannot upload. Trying again without the Docker daemon.' >&2
+    DAEMON_PUSH=no
+  fi
+  get_crane || { echo 'Could not download the upload tool' >&2; return 1; }
+  archive=$(mktemp)
+  { docker save "$1" -o "$archive" && retry 5 "$DIR/crane" push "$archive" "$1"; } || rc=1
+  rm -f "$archive"
+  return "$rc"
+}
+
 vm() {
   exists compute instances describe "$1" --zone "$ZONE" || retry 4 gc compute instances create "$1" \
     --zone "$ZONE" --machine-type "$MACHINE" --subnet "$LAB" --no-address --tags "$1" \
@@ -140,8 +167,8 @@ up() {
   pull_base redis:7.4-alpine
   docker build --platform linux/amd64 -t "$image" ..
   docker tag redis:7.4-alpine "$REPO/redis:7.4-alpine"
-  docker push "$image"
-  docker push "$REPO/redis:7.4-alpine"
+  push "$image"
+  push "$REPO/redis:7.4-alpine"
   echo "$image" > "$DIR/image"
 
   say 'Two VMs'
