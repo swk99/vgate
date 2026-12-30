@@ -78,6 +78,18 @@ def workload(seed, sessions):
         yield ''.join(events)
 
 
+def dense_workload(seed, sessions):
+    """Short gaps, more R and A, no forced RA, so verdicts can depend on the prefix."""
+    rng = random.Random(seed)
+    for _ in range(sessions):
+        events = []
+        for _ in range(rng.randint(3, 12)):
+            n = rng.choice([0, 2, 4, 8, 16])
+            events.extend(rng.choices('NRA', weights=[50, 35, 15], k=n))
+            events.append('S')
+        yield ''.join(events)
+
+
 def replay(events, lag, functions, append):
     """In-order delivery with a fixed lag in events. The oracle sees every event."""
     oracle = START
@@ -101,6 +113,9 @@ def replay(events, lag, functions, append):
             fresh = events[checkpoint:i]
             token = bytes([encode(gap)])
             verdict = classify(committed, token[0])
+            # Negative control: assume a fresh session instead of the delivered prefix.
+            blind = classify(0, token[0])
+            out['empty_prefix'] += delivered == 0
             data = pack(fresh)
             raw = state(unpack(data, len(fresh)) + 'S', raw)
             fid = 0
@@ -119,16 +134,18 @@ def replay(events, lag, functions, append):
             out['blocks'] += blocked
             out['errors'] += int((verdict, raw == BLOCK, trans == BLOCK) != (blocked,) * 3)
             out['state_errors'] += int(raw != trans)
+            out['blind_errors'] += int(blind != blocked)
             if blocked:
                 break
     return out
 
 
-def campaign(functions, append, seeds=10, sessions=100):
-    for lag in (0, 2, 8, 64, 256, 752):
+def campaign(functions, append, seeds=10, sessions=100, generate=workload,
+             lags=(0, 2, 8, 64, 256, 752)):
+    for lag in lags:
         for seed in range(seeds):
             total = Counter()
-            for events in workload(seed, sessions):
+            for events in generate(seed, sessions):
                 row = replay(events, lag, functions, append)
                 total['max_gap'] = max(total['max_gap'], row.pop('max_gap'))
                 total.update(row)
@@ -145,14 +162,20 @@ def security_counts():
     return dict(sorted(totals.items()))
 
 
+def write(path, rows):
+    rows = list(rows)
+    with open(path, 'w', newline='') as target:
+        writer = csv.DictWriter(target, fieldnames=list(rows[0]), lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 if __name__ == '__main__':
     for alphabet in (ABC, 'NRA', 'RA'):
         print(alphabet, orbit(alphabet))
     functions, append = compile_functions()
     print('Functions and streaming states', len(functions), streaming_size(functions, append))
     print('Security requests by expected outcome', security_counts())
-    rows = list(campaign(functions, append))
-    with open('continuous.csv', 'w', newline='') as target:
-        writer = csv.DictWriter(target, fieldnames=list(rows[0]), lineterminator='\n')
-        writer.writeheader()
-        writer.writerows(rows)
+    write('continuous.csv', campaign(functions, append))
+    write('continuous_dense.csv', campaign(functions, append, generate=dense_workload,
+                                           lags=(0, 2, 4, 8, 16, 64)))

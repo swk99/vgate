@@ -1,6 +1,6 @@
 import unittest
 
-from continuous import (compile_functions, orbit, pack, replay, security_counts,
+from continuous import (compile_functions, dense_workload, orbit, pack, replay, security_counts,
                         streaming_size, unpack)
 from gate import ABC, TAU, run
 from summary import BLOCK, DFA, PRE, classify, encode, state
@@ -57,6 +57,15 @@ class ContinuousTests(unittest.TestCase):
             self.assertEqual(row['max_gap'], lag)
             self.assertEqual(row['errors'] + row['state_errors'], 0)
             self.assertEqual(row['decision_scans'], row['fresh_scans'] + row['repeated_scans'])
+
+    def test_dense_workload_depends_on_prefix(self):
+        errors = blind = 0
+        for events in dense_workload(0, 100):
+            row = replay(events, 2, self.functions, self.append)
+            errors += row['errors'] + row['state_errors']
+            blind += row['blind_errors']
+        self.assertEqual(errors, 0)
+        self.assertGreater(blind, 0)
 
     def test_raw_roundtrip(self):
         for n in (0, 1, 2, 3, 4, 5, 255, 256, 752):
