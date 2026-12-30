@@ -5,10 +5,11 @@ Run from the repository root with Python 3.12 (standard library only).
 ```sh
 python -m unittest -v test_continuous
 python continuous.py
-git diff --exit-code -- continuous.csv
+git diff --exit-code -- continuous.csv continuous_dense.csv
 ```
 
-[Per-seed results](continuous.csv) come from [continuous.py](continuous.py).
+Per-seed results for the [main](continuous.csv) and
+[dense](continuous_dense.csv) workloads come from [continuous.py](continuous.py).
 This local discrete-event simulation leaves the HTTP implementation unchanged.
 It models a single ordered log, instantaneous acknowledgments and no message loss.
 There is no network, Redis, concurrent mutation, admission or failover in this experiment.
@@ -66,6 +67,39 @@ on the chosen algorithm and checkpoint policy. In the CSV, repeated_scans is
 the excess over fresh_scans, max_gap is the longest decision-only suffix,
 errors counts decisions with any verdict discrepancy and state_errors counts
 raw versus transformation state discrepancies.
+
+## Limits of the main workload
+
+Two extra columns show what the main workload does not test. `blind_errors`
+counts wrong verdicts of a negative control that ignores the delivered prefix
+and decides from a fresh session state. `empty_prefix` counts decisions made
+before any record of the session was delivered.
+
+1. **Zero errors do not test prefix handling at long lags.** The control makes
+   5 errors at lag 2 and none at lag 8 or more. Almost every block comes from
+   the forced RA just before S, which lies inside the gap.
+2. **Long lags do not show partial visibility.** The prefix is empty in 3,625
+   of 7,470 decisions at lag 256 and in 6,920 at lag 752. The edge then holds
+   the whole session and could track its state without a summary.
+
+The dense workload addresses the first point. Each S follows a gap drawn
+uniformly from 0, 2, 4, 8 and 16 with N/R/A probabilities .50/.35/.15, and no
+RA is forced. Seeds and session counts are as above. Each lag has 4,341
+decisions including 693 blocks, and all three receivers matched the oracle on
+every one.
+
+| Lag | Control errors | Empty prefix | Raw bytes | Decision bytes | Function bytes | Decision scans | Fresh scans |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 693 | 202 | 0 | 4341 | 8682 | 0 | 0 |
+| 2 | 518 | 418 | 3422 | 4341 | 8682 | 8233 | 6844 |
+| 4 | 248 | 716 | 3422 | 4341 | 8682 | 16006 | 12044 |
+| 8 | 69 | 1244 | 5110 | 4341 | 8682 | 29952 | 18796 |
+| 16 | 7 | 2060 | 6816 | 4341 | 8682 | 52236 | 25620 |
+| 64 | 0 | 4219 | 6816 | 4341 | 8682 | 93400 | 25620 |
+
+The prefix matters up to lag 16 here. At lag 64 almost no prefix has arrived,
+so that row has the second limit as well. The exhaustive test over all 55 × 67
+state/predicate pairs below remains the evidence for prefix handling in general.
 
 ## Exhaustive checks
 
